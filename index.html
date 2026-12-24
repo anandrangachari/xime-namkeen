@@ -332,7 +332,7 @@
               <span class="text-zinc-300">Quick Commerce &amp; E-Comm Focus (%)</span>
               <span id="lblQcomm" class="font-bold text-indigo-400 num">25%</span>
             </div>
-            <input id="inpQcomm" type="range" min="0" max="70" step="5" value="25" class="w-full" oninput="updateLiveCalculations()" />
+            <input id="inpQcomm" type="range" min="0" max="60" step="5" value="25" class="w-full" oninput="updateLiveCalculations()" />
           </div>
 
           <div>
@@ -340,8 +340,8 @@
               <span class="text-zinc-300">Modern Trade / Supermarkets (%)</span>
               <span id="lblMt" class="font-bold text-sky-400 num">30%</span>
             </div>
-            <input id="inpMt" type="range" min="0" max="70" step="5" value="30" class="w-full" oninput="updateLiveCalculations()" />
-            <p class="text-[10px] text-zinc-500 mt-0.5">Remaining <span id="lblGt" class="text-zinc-300 font-semibold">45%</span> auto-allocates to General Trade (Kiranas).</p>
+            <input id="inpMt" type="range" min="0" max="60" step="5" value="30" class="w-full" oninput="updateLiveCalculations()" />
+            <p class="text-[10px] text-zinc-500 mt-0.5">Remaining <span id="lblGt" class="text-zinc-300 font-semibold">45%</span> auto-allocates to General Trade (Kiranas) — <span class="text-emerald-400 font-semibold">Min 20%</span> required.</p>
           </div>
 
           <div>
@@ -400,7 +400,7 @@
             <input id="inpNpd" type="checkbox" class="mt-1 accent-amber-500" onchange="updateLiveCalculations()" />
             <div>
               <div class="text-xs font-semibold text-white">Launch Limited-Edition Flavour / Healthy Variant</div>
-              <div class="text-[11px] text-zinc-400 mt-0.5">Costs 20 AP this round. Resets each round. Boosts Market Share attractiveness and Brand Equity.</div>
+              <div class="text-[11px] text-zinc-400 mt-0.5">Costs 20 AP this round. Resets each round. <strong class="text-amber-300">1-Round Lag:</strong> Market Share &amp; Brand Equity boost kicks in next round.</div>
             </div>
           </label>
         </div>
@@ -429,6 +429,7 @@
     };
 
     const MAX_NPDS_PER_GAME = 2;
+    const MIN_GT_SHARE = 20;
 
     let db = null;
     let gameRef = null;
@@ -475,6 +476,7 @@
           index: 500,
           delta: 0,
           npdsUsed: 0,
+          pendingNpd: false,
           budget: t.budget,
           shareScore: 50,
           profitScore: 50,
@@ -674,11 +676,17 @@
       }
 
       const dec = readStudentForm();
-      if (dec.qcomm + dec.mt > 100) {
-        dec.mt = 100 - dec.qcomm;
+      const maxCombinedNonGt = 100 - MIN_GT_SHARE; // 80% max for Q-Comm + MT combined
+      if (dec.qcomm + dec.mt > maxCombinedNonGt) {
+        dec.mt = maxCombinedNonGt - dec.qcomm;
+        if (dec.mt < 0) {
+          dec.mt = 0;
+          dec.qcomm = maxCombinedNonGt;
+          document.getElementById("inpQcomm").value = dec.qcomm;
+        }
         document.getElementById("inpMt").value = dec.mt;
       }
-      const gt = Math.max(0, 100 - dec.qcomm - dec.mt);
+      const gt = Math.max(MIN_GT_SHARE, 100 - dec.qcomm - dec.mt);
       const apUsed = calcApCost(dec);
       const apLeft = 100 - apUsed;
 
@@ -735,6 +743,10 @@
         alert(`You have already used the maximum of ${MAX_NPDS_PER_GAME} NPDs.`);
         return;
       }
+      if (dec.qcomm + dec.mt > 100 - MIN_GT_SHARE) {
+        alert(`General Trade (Kiranas) must be at least ${MIN_GT_SHARE}%. Please reduce Quick Commerce or Modern Trade.`);
+        return;
+      }
       const apUsed = calcApCost(dec);
       if (apUsed > 100) {
         alert("Not enough Action Points! Reduce your AP usage to 100 or less.");
@@ -755,7 +767,7 @@
     }
 
     // =========================================================================
-    // 6. FACULTY ACTIONS & SCORING ENGINE (AUTO-START TIMER & RESET NPD)
+    // 6. FACULTY ACTIONS & SCORING ENGINE (1-ROUND NPD LAG + MIN 20% GT)
     // =========================================================================
     function facultyAction(action) {
       if (!gameState || !gameRef) return;
@@ -795,7 +807,6 @@
         };
         Object.keys(gameState.teams).forEach(tid => {
           updates[`teams/${tid}/submitted`] = false;
-          // Auto-reset NPD checkbox every round so it is never accidentally carried over
           updates[`teams/${tid}/lastDecision/npd`] = false;
         });
         gameRef.update(updates);
@@ -816,9 +827,14 @@
       teamIds.forEach(tid => {
         const t = next.teams[tid];
         const d = t.lastDecision || { mrp: 20, shrink: 0, trade: 20, qcomm: 25, mt: 30, prodAp: 20, digital: 35, tv: 35, btl: 20, promo: t.budget, npd: false, apUsed: 40 };
-        const effectiveNpd = Boolean(d.npd) && ((t.npdsUsed || 0) < MAX_NPDS_PER_GAME);
+
+        // 1-Round Lag: apply boost ONLY if an NPD was launched in the PREVIOUS round
+        const npdBoostActive = Boolean(t.pendingNpd);
+        // Check if a new NPD was launched THIS round (to take effect NEXT round)
+        const launchedNpdThisRound = Boolean(d.npd) && ((t.npdsUsed || 0) < MAX_NPDS_PER_GAME);
+
         const apUsed = d.apUsed ?? calcApCost(d);
-        const gt = Math.max(0, 100 - d.qcomm - d.mt);
+        const gt = Math.max(MIN_GT_SHARE, 100 - d.qcomm - d.mt);
         const totalPromo = d.promo ?? ((d.digital || 0) + (d.tv || 0) + (d.btl || 0));
 
         const cogs = Math.max(5, (11.0 + macro.cogsShock) * (1 - d.shrink * 0.007));
@@ -830,7 +846,7 @@
         const promoPenalty = spendRatio < 0.85 ? (0.85 - spendRatio) * 45 : 0;
 
         const shrinkPenalty = d.shrink * (next.round === 6 ? 1.8 : 1.1);
-        const npdBoost = effectiveNpd ? 7 : 0;
+        const npdBoost = npdBoostActive ? 7 : 0;
         const equityScore = Math.max(10, Math.min(100,
           t.equityScore * 0.65 + (d.prodAp * 0.55) + (spendRatio * 20) + npdBoost - shrinkPenalty - promoPenalty
         ));
@@ -838,10 +854,10 @@
         const priceFactor = Math.max(0.4, (32 - d.mrp) / 14);
         const tradeFactor = 0.7 + (d.trade / 50);
         const qcommBoost = next.round === 2 ? d.qcomm * 0.012 : d.qcomm * 0.004;
-        const attract = (t.share * 0.45) + (priceFactor * 3.5) + (tradeFactor * 2.2) + (equityScore * 0.08) + qcommBoost + (effectiveNpd ? 1.8 : 0);
+        const attract = (t.share * 0.45) + (priceFactor * 3.5) + (tradeFactor * 2.2) + (equityScore * 0.08) + qcommBoost + (npdBoostActive ? 1.8 : 0);
 
         totalAttract += attract;
-        scores[tid] = { attract, profitScore, equityScore, spendRatio, promoPenalty, d, effectiveNpd, totalPromo, apUsed, gt };
+        scores[tid] = { attract, profitScore, equityScore, spendRatio, promoPenalty, d, npdBoostActive, launchedNpdThisRound, totalPromo, apUsed, gt };
       });
 
       teamIds.forEach(tid => {
@@ -852,7 +868,12 @@
         const newIndex = Math.round(t.index * 0.55 + (shareScore * 4.0 + sc.profitScore * 3.0 + sc.equityScore * 3.0) * 0.45);
         const delta = newIndex - t.index;
 
-        if (sc.effectiveNpd) t.npdsUsed = (t.npdsUsed || 0) + 1;
+        if (sc.launchedNpdThisRound) {
+          t.npdsUsed = (t.npdsUsed || 0) + 1;
+          t.pendingNpd = true;  // Queue boost for NEXT round
+        } else {
+          t.pendingNpd = false; // Clear boost after it has been applied
+        }
 
         t.share = Number(newShare.toFixed(1));
         t.shareScore = Number(shareScore.toFixed(1));
@@ -861,7 +882,11 @@
         t.delta = delta;
         t.index = newIndex;
 
-        if (sc.promoPenalty > 0) {
+        if (sc.launchedNpdThisRound) {
+          t.marketHint = `NPD launched this round (20 AP). Its Brand Equity & Share boost will take effect in Round ${next.round + 1}.`;
+        } else if (sc.npdBoostActive) {
+          t.marketHint = `Your previous round's NPD boost hit the market this round (+7 Equity, +1.8 Share weight)!`;
+        } else if (sc.promoPenalty > 0) {
           t.marketHint = `Promo spend was ${Math.round(sc.spendRatio * 100)}% (<85%). Option B equity penalty applied.`;
         } else if (sc.d.shrink >= 10) {
           t.marketHint = `Heavy shrinkflation (${sc.d.shrink}%) protected margin but eroded Brand Trust.`;
@@ -880,7 +905,7 @@
           qcomm: sc.d.qcomm,
           mt: sc.d.mt,
           gt: sc.gt,
-          npd: sc.effectiveNpd,
+          npd: sc.launchedNpdThisRound,
           apUsed: sc.apUsed,
           promo: sc.totalPromo,
           budget: t.budget,
