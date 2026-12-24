@@ -143,7 +143,7 @@
               <button onclick="facultyAction('startTimer')" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">▶ Start / Resume</button>
               <button onclick="facultyAction('pauseTimer')" class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold">⏸ Pause</button>
               <button onclick="facultyAction('addTime')" class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold">+2 Min</button>
-              <button onclick="facultyAction('lockAndCalculate')" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">🔒 Lock &amp; Score Round</button>
+              <button onclick="facultyAction('lockAndCalculate')" id="btnLockScore" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold disabled:opacity-40">🔒 Lock &amp; Score Round</button>
               <button onclick="facultyAction('nextRound')" id="btnNextRound" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-40" disabled>Next Round →</button>
             </div>
           </div>
@@ -465,6 +465,7 @@
     let currentUser = null;
     let timerInterval = null;
     let lastAnnouncedRound = 0;
+    let lastStudentRound = 0;
     let newsDismissTimer = null;
     let newsCountdownInterval = null;
 
@@ -501,11 +502,10 @@
         if (!AudioCtx) return;
         const ctx = new AudioCtx();
         const now = ctx.currentTime;
-        // Classic 3-tone news bulletin alert chime
         const notes = [
-          { freq: 587.33, start: 0.0,  dur: 0.14 }, // D5
-          { freq: 880.00, start: 0.16, dur: 0.14 }, // A5
-          { freq: 1174.66, start: 0.32, dur: 0.42 } // D6
+          { freq: 587.33, start: 0.0,  dur: 0.14 },
+          { freq: 880.00, start: 0.16, dur: 0.14 },
+          { freq: 1174.66, start: 0.32, dur: 0.42 }
         ];
         notes.forEach(n => {
           const osc = ctx.createOscillator();
@@ -539,14 +539,13 @@
       document.getElementById("bnRound").textContent = roundNum;
       document.getElementById("bnText").textContent = macro.text;
 
-      // Reset timers & progress bar animation
       if (newsDismissTimer) clearTimeout(newsDismissTimer);
       if (newsCountdownInterval) clearInterval(newsCountdownInterval);
 
       overlay.classList.remove("hidden");
       progress.style.transition = "none";
       progress.style.width = "100%";
-      void progress.offsetWidth; // force reflow
+      void progress.offsetWidth;
       progress.style.transition = "width 10s linear";
       progress.style.width = "0%";
 
@@ -686,6 +685,7 @@
       const found = DEFAULT_TEAMS.find(t => t.id === id && t.pass === pass);
       if (found) {
         currentUser = { role: "student", id: found.id };
+        lastStudentRound = gameState?.round || 0;
         errEl.classList.add("hidden");
         showView("studentView");
         loadTeamInputsIntoForm(found.id);
@@ -699,6 +699,7 @@
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
       currentUser = null;
+      lastStudentRound = 0;
       showView("loginView");
       document.getElementById("loginForm").reset();
     });
@@ -789,7 +790,7 @@
       }
 
       const dec = readStudentForm();
-      const maxCombinedNonGt = 100 - MIN_GT_SHARE; // 80% max for Q-Comm + MT combined
+      const maxCombinedNonGt = 100 - MIN_GT_SHARE;
       if (dec.qcomm + dec.mt > maxCombinedNonGt) {
         dec.mt = maxCombinedNonGt - dec.qcomm;
         if (dec.mt < 0) {
@@ -846,11 +847,23 @@
     }
 
     // =========================================================================
-    // 5. STUDENT SUBMIT
+    // 5. STUDENT SUBMIT (STRICT DUPLICATE & STATUS GUARD)
     // =========================================================================
     function submitStudentDecision() {
       if (!currentUser || currentUser.role !== "student" || !gameState) return;
       const team = gameState.teams[currentUser.id];
+      if (!team) return;
+
+      // Guard: prevent duplicate submissions or submitting when round is not LIVE
+      if (gameState.status !== "LIVE") {
+        alert(`Round ${gameState.round} is already closed/scored. Please wait for the next round.`);
+        return;
+      }
+      if (team.submitted) {
+        alert(`You have already locked and submitted Round ${gameState.round}.`);
+        return;
+      }
+
       const dec = readStudentForm();
       if (dec.npd && (team.npdsUsed || 0) >= MAX_NPDS_PER_GAME) {
         alert(`You have already used the maximum of ${MAX_NPDS_PER_GAME} NPDs.`);
@@ -865,7 +878,7 @@
         alert("Not enough Action Points! Reduce your AP usage to 100 or less.");
         return;
       }
-      if (team && dec.promo > team.budget) {
+      if (dec.promo > team.budget) {
         alert(`Total Promo Spend (₹${dec.promo} L) exceeds your budget of ₹${team.budget} L.`);
         return;
       }
@@ -880,7 +893,7 @@
     }
 
     // =========================================================================
-    // 6. FACULTY ACTIONS & SCORING ENGINE (1-ROUND NPD LAG + MIN 20% GT)
+    // 6. FACULTY ACTIONS & SCORING ENGINE (SINGLE-SCORE GUARD + 1-ROUND NPD LAG)
     // =========================================================================
     function facultyAction(action) {
       if (!gameState || !gameRef) return;
@@ -903,6 +916,11 @@
           gameRef.update({ timerSeconds: secs + 120 });
         }
       } else if (action === "lockAndCalculate") {
+        // Guard: prevent double-scoring the same round
+        if (gameState.status === "SCORED") {
+          alert(`Round ${gameState.round} is already scored! Click Next Round to proceed.`);
+          return;
+        }
         const scored = scoreRoundWithBots(gameState);
         gameRef.set(scored);
       } else if (action === "nextRound") {
@@ -926,6 +944,7 @@
       } else if (action === "resetGame") {
         if (confirm("Reset the entire simulation back to Round 1? All scores and history will be cleared.")) {
           lastAnnouncedRound = 0;
+          lastStudentRound = 0;
           dismissBreakingNews();
           gameRef.set(buildInitialState());
         }
@@ -985,9 +1004,9 @@
 
         if (sc.launchedNpdThisRound) {
           t.npdsUsed = (t.npdsUsed || 0) + 1;
-          t.pendingNpd = true;  // Queue boost for NEXT round
+          t.pendingNpd = true;
         } else {
-          t.pendingNpd = false; // Clear boost after it has been applied
+          t.pendingNpd = false;
         }
 
         t.share = Number(newShare.toFixed(1));
@@ -1049,7 +1068,6 @@
       if (gameState.round >= 2) {
         document.getElementById("macroBanner").classList.remove("hidden");
         document.getElementById("macroText").textContent = macro.text;
-        // Trigger full-screen breaking news overlay & sound once per new round
         if (currentUser && gameState.round !== lastAnnouncedRound) {
           showBreakingNews(gameState.round);
         }
@@ -1065,6 +1083,7 @@
     function renderFaculty() {
       document.getElementById("facRoundNum").textContent = gameState.round;
       const isScored = gameState.status === "SCORED";
+      document.getElementById("btnLockScore").disabled = isScored;
       document.getElementById("btnNextRound").disabled = !isScored || gameState.round >= 8;
       document.getElementById("facRoundStatus").textContent = isScored ? "SCORED — Ready for Next Round" : "LIVE — Accepting Inputs";
 
@@ -1096,6 +1115,12 @@
     function renderStudent() {
       const t = gameState.teams[currentUser.id];
       if (!t) return;
+
+      // Auto-uncheck NPD checkbox whenever a new round starts, even if the student stayed logged in
+      if (gameState.round !== lastStudentRound) {
+        lastStudentRound = gameState.round;
+        document.getElementById("inpNpd").checked = false;
+      }
 
       document.getElementById("stTeamId").textContent = t.id;
       document.getElementById("stPlcBadge").textContent = t.plc;
