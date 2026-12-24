@@ -915,10 +915,15 @@
         const netReal = d.mrp * (1 - d.tradePct / 100);
         const effCogs = (11.0 + macro.cogsDelta) * (1 - d.shrink / 100);
         const gm = netReal - effCogs;
+        // Option B: Strictly penalize under-spending (< 85% of budget)
+        const totalSpend = d.atl + d.dig + d.btl + (d.doNpd && t.npdUsed < 2 ? 30 : 0);
+        const utilPct = totalSpend / t.budget; // 0.0 to 1.0
+        const underUtilPenalty = utilPct < 0.85 ? Math.round((0.85 - utilPct) * 20) : 0; // Up to -17 Equity pts if spending ₹0
+
         const profitScore = Math.max(15, Math.min(100, 35 + gm * 11));
 
-        // Equity Score
-        const equityDelta = (d.prodAp >= 15 ? 3 : -1) - (d.shrink >= 10 ? 4 : 0) + (healthMod > 0 ? 4 : healthMod < 0 ? -5 : 0);
+        // Equity Score (includes Share-of-Voice penalty for going dark)
+        const equityDelta = (d.prodAp >= 15 ? 3 : -1) - (d.shrink >= 10 ? 4 : 0) + (healthMod > 0 ? 4 : healthMod < 0 ? -5 : 0) - underUtilPenalty;
         t.equity = Math.max(30, Math.min(100, t.equity + equityDelta));
 
         t.diagProfit = profitScore;
@@ -926,12 +931,11 @@
 
         // Generate 1-line diagnostic hint
         if (gm < 2.2) t.lastHint = "Margin alert: High COGS/discounts compressed your Profitability score.";
+        else if (utilPct < 0.85) t.lastHint = `Under-spend penalty: Only ${Math.round(utilPct * 100)}% of budget used (target ≥85%). Going dark cost Brand Equity (-${underUtilPenalty} pts).`;
         else if (d.shrink >= 12) t.lastHint = "Brand Trust dip: Consumers noticed steep shrinkflation.";
         else if (macro.qcommBoost > 1.3 && d.qcomm < 30) t.lastHint = "Channel gap: Low Quick Commerce allocation cost you impulse sales.";
         else if (macro.healthPenalty && d.prodAp < 15) t.lastHint = "News impact: Low product quality investment triggered a health penalty.";
         else t.lastHint = "Solid execution! Compare your sub-scores to optimize next round.";
-      });
-
       // Normalize Shares & Calculate Combined Index
       teams.forEach(t => {
         const newShare = (utilities[t.id] / totalUtility) * 100;
