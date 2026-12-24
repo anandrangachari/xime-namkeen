@@ -394,13 +394,13 @@
         <div class="card p-5 space-y-4">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-white">4. New Product Development (NPD)</h3>
-            <span class="text-[11px] text-amber-400">20 AP (Optional)</span>
+            <span id="lblNpdStatus" class="text-[11px] text-amber-400">20 AP (Max 2 per game)</span>
           </div>
-          <label class="flex items-start gap-3 p-3 rounded-lg bg-[#07080c] border border-zinc-800 cursor-pointer hover:border-amber-500/50 transition">
+          <label id="npdLabelWrap" class="flex items-start gap-3 p-3 rounded-lg bg-[#07080c] border border-zinc-800 cursor-pointer hover:border-amber-500/50 transition">
             <input id="inpNpd" type="checkbox" class="mt-1 accent-amber-500" onchange="updateLiveCalculations()" />
             <div>
               <div class="text-xs font-semibold text-white">Launch Limited-Edition Flavour / Healthy Variant</div>
-              <div class="text-[11px] text-zinc-400 mt-0.5">Costs 20 AP this round. Boosts Market Share attractiveness and Brand Equity.</div>
+              <div class="text-[11px] text-zinc-400 mt-0.5">Costs 20 AP this round. Resets each round. Boosts Market Share attractiveness and Brand Equity.</div>
             </div>
           </label>
         </div>
@@ -427,6 +427,8 @@
     const firebaseConfig = {
       databaseURL: "https://mpi-simulation---namkeen-default-rtdb.asia-southeast1.firebasedatabase.app/"
     };
+
+    const MAX_NPDS_PER_GAME = 2;
 
     let db = null;
     let gameRef = null;
@@ -650,6 +652,27 @@
     }
 
     function updateLiveCalculations() {
+      const team = currentUser && gameState ? gameState.teams[currentUser.id] : null;
+      const npdCheckbox = document.getElementById("inpNpd");
+      const npdStatus = document.getElementById("lblNpdStatus");
+      const npdWrap = document.getElementById("npdLabelWrap");
+
+      if (team) {
+        const used = team.npdsUsed || 0;
+        const limitReached = used >= MAX_NPDS_PER_GAME;
+        npdCheckbox.disabled = limitReached;
+        if (limitReached) {
+          npdCheckbox.checked = false;
+          npdStatus.textContent = `Limit Reached (${used} / ${MAX_NPDS_PER_GAME} used)`;
+          npdStatus.className = "text-[11px] text-rose-400 font-semibold";
+          npdWrap.classList.add("opacity-50", "cursor-not-allowed");
+        } else {
+          npdStatus.textContent = `20 AP (${used} / ${MAX_NPDS_PER_GAME} used)`;
+          npdStatus.className = "text-[11px] text-amber-400";
+          npdWrap.classList.remove("opacity-50", "cursor-not-allowed");
+        }
+      }
+
       const dec = readStudentForm();
       if (dec.qcomm + dec.mt > 100) {
         dec.mt = 100 - dec.qcomm;
@@ -676,7 +699,6 @@
       apLeftEl.textContent = apLeft;
       apLeftEl.className = apLeft < 0 ? "text-xl font-bold text-rose-400 num" : "text-xl font-bold text-amber-400 num";
 
-      const team = currentUser && gameState ? gameState.teams[currentUser.id] : null;
       const overBudget = team && dec.promo > team.budget;
       document.getElementById("lblPromoSpend").className = overBudget
         ? "font-bold text-rose-400 num"
@@ -709,6 +731,10 @@
       if (!currentUser || currentUser.role !== "student" || !gameState) return;
       const team = gameState.teams[currentUser.id];
       const dec = readStudentForm();
+      if (dec.npd && (team.npdsUsed || 0) >= MAX_NPDS_PER_GAME) {
+        alert(`You have already used the maximum of ${MAX_NPDS_PER_GAME} NPDs.`);
+        return;
+      }
       const apUsed = calcApCost(dec);
       if (apUsed > 100) {
         alert("Not enough Action Points! Reduce your AP usage to 100 or less.");
@@ -729,7 +755,7 @@
     }
 
     // =========================================================================
-    // 6. FACULTY ACTIONS & SCORING ENGINE (AUTO-START TIMER ON NEXT ROUND)
+    // 6. FACULTY ACTIONS & SCORING ENGINE (AUTO-START TIMER & RESET NPD)
     // =========================================================================
     function facultyAction(action) {
       if (!gameState || !gameRef) return;
@@ -769,6 +795,8 @@
         };
         Object.keys(gameState.teams).forEach(tid => {
           updates[`teams/${tid}/submitted`] = false;
+          // Auto-reset NPD checkbox every round so it is never accidentally carried over
+          updates[`teams/${tid}/lastDecision/npd`] = false;
         });
         gameRef.update(updates);
       } else if (action === "resetGame") {
@@ -788,6 +816,7 @@
       teamIds.forEach(tid => {
         const t = next.teams[tid];
         const d = t.lastDecision || { mrp: 20, shrink: 0, trade: 20, qcomm: 25, mt: 30, prodAp: 20, digital: 35, tv: 35, btl: 20, promo: t.budget, npd: false, apUsed: 40 };
+        const effectiveNpd = Boolean(d.npd) && ((t.npdsUsed || 0) < MAX_NPDS_PER_GAME);
         const apUsed = d.apUsed ?? calcApCost(d);
         const gt = Math.max(0, 100 - d.qcomm - d.mt);
         const totalPromo = d.promo ?? ((d.digital || 0) + (d.tv || 0) + (d.btl || 0));
@@ -801,7 +830,7 @@
         const promoPenalty = spendRatio < 0.85 ? (0.85 - spendRatio) * 45 : 0;
 
         const shrinkPenalty = d.shrink * (next.round === 6 ? 1.8 : 1.1);
-        const npdBoost = d.npd ? 7 : 0;
+        const npdBoost = effectiveNpd ? 7 : 0;
         const equityScore = Math.max(10, Math.min(100,
           t.equityScore * 0.65 + (d.prodAp * 0.55) + (spendRatio * 20) + npdBoost - shrinkPenalty - promoPenalty
         ));
@@ -809,10 +838,10 @@
         const priceFactor = Math.max(0.4, (32 - d.mrp) / 14);
         const tradeFactor = 0.7 + (d.trade / 50);
         const qcommBoost = next.round === 2 ? d.qcomm * 0.012 : d.qcomm * 0.004;
-        const attract = (t.share * 0.45) + (priceFactor * 3.5) + (tradeFactor * 2.2) + (equityScore * 0.08) + qcommBoost + (d.npd ? 1.8 : 0);
+        const attract = (t.share * 0.45) + (priceFactor * 3.5) + (tradeFactor * 2.2) + (equityScore * 0.08) + qcommBoost + (effectiveNpd ? 1.8 : 0);
 
         totalAttract += attract;
-        scores[tid] = { attract, profitScore, equityScore, spendRatio, promoPenalty, d, totalPromo, apUsed, gt };
+        scores[tid] = { attract, profitScore, equityScore, spendRatio, promoPenalty, d, effectiveNpd, totalPromo, apUsed, gt };
       });
 
       teamIds.forEach(tid => {
@@ -823,7 +852,7 @@
         const newIndex = Math.round(t.index * 0.55 + (shareScore * 4.0 + sc.profitScore * 3.0 + sc.equityScore * 3.0) * 0.45);
         const delta = newIndex - t.index;
 
-        if (sc.d.npd) t.npdsUsed = (t.npdsUsed || 0) + 1;
+        if (sc.effectiveNpd) t.npdsUsed = (t.npdsUsed || 0) + 1;
 
         t.share = Number(newShare.toFixed(1));
         t.shareScore = Number(shareScore.toFixed(1));
@@ -851,7 +880,7 @@
           qcomm: sc.d.qcomm,
           mt: sc.d.mt,
           gt: sc.gt,
-          npd: Boolean(sc.d.npd),
+          npd: sc.effectiveNpd,
           apUsed: sc.apUsed,
           promo: sc.totalPromo,
           budget: t.budget,
@@ -914,7 +943,7 @@
           <td class="py-3 px-4 text-right font-semibold text-emerald-400 num">${t.share.toFixed(1)}%</td>
           <td class="py-3 px-4 text-right font-bold text-white num">${t.index}</td>
           <td class="py-3 px-4 text-right font-semibold num ${t.delta > 0 ? 'text-emerald-400' : t.delta < 0 ? 'text-rose-400' : 'text-zinc-500'}">${t.delta > 0 ? '+' : ''}${t.delta}</td>
-          <td class="py-3 px-4 text-center text-xs text-amber-400 num">${t.npdsUsed || 0}</td>
+          <td class="py-3 px-4 text-center text-xs text-amber-400 num">${t.npdsUsed || 0} / ${MAX_NPDS_PER_GAME}</td>
         </tr>
       `).join("");
     }
