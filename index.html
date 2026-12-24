@@ -32,9 +32,34 @@
     ::-webkit-scrollbar-thumb { background: #262c3b; border-radius: 4px; }
     .pulse-live { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+    @keyframes newsPop {
+      0% { opacity: 0; transform: scale(0.88) translateY(16px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .news-pop { animation: newsPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
   </style>
 </head>
 <body class="min-h-screen">
+
+  <!-- FULL-SCREEN BREAKING NEWS OVERLAY (AUTO-DISMISSES AFTER 10 SEC) -->
+  <div id="breakingOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+    <div class="news-pop max-w-3xl w-full rounded-2xl border-2 border-amber-500/80 bg-[#0d0f14] shadow-[0_0_80px_rgba(245,158,11,0.35)] overflow-hidden">
+      <div class="bg-amber-500 text-black px-6 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-block h-3 w-3 rounded-full bg-red-600 animate-ping"></span>
+          <span class="font-black uppercase tracking-widest text-sm md:text-base">Breaking Market News — Round <span id="bnRound">2</span></span>
+        </div>
+        <button onclick="dismissBreakingNews()" class="text-xs font-bold px-2.5 py-1 rounded bg-black/15 hover:bg-black/25 transition">Dismiss ✕</button>
+      </div>
+      <div class="p-8 md:p-10 text-center space-y-5">
+        <p id="bnText" class="text-2xl md:text-4xl font-extrabold text-white leading-snug tracking-tight"></p>
+        <p id="bnCountdown" class="text-xs uppercase tracking-widest text-amber-400 font-semibold">Closing automatically in 10s</p>
+      </div>
+      <div class="h-1.5 w-full bg-zinc-800">
+        <div id="bnProgress" class="h-full bg-amber-500 w-full"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- TOP GLOBAL HEADER -->
   <header class="border-b border-zinc-800/80 bg-[#08090c]/90 sticky top-0 z-40 backdrop-blur">
@@ -63,9 +88,12 @@
 
     <!-- MACRO NEWS TICKER -->
     <div id="macroBanner" class="hidden border-t border-amber-500/30 bg-amber-500/10 px-4 py-2">
-      <div class="max-w-7xl mx-auto flex items-center gap-2 text-xs md:text-sm text-amber-200">
-        <span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 font-bold text-[10px] uppercase tracking-wider">Macro Flash</span>
-        <span id="macroText" class="font-medium"></span>
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 text-xs md:text-sm text-amber-200">
+        <div class="flex items-center gap-2">
+          <span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 font-bold text-[10px] uppercase tracking-wider">Macro Flash</span>
+          <span id="macroText" class="font-medium"></span>
+        </div>
+        <button onclick="showBreakingNews(gameState.round, true)" class="text-[11px] text-amber-300 hover:text-amber-100 underline shrink-0">Replay Flash</button>
       </div>
     </div>
   </header>
@@ -436,6 +464,9 @@
     let gameState = null;
     let currentUser = null;
     let timerInterval = null;
+    let lastAnnouncedRound = 0;
+    let newsDismissTimer = null;
+    let newsCountdownInterval = null;
 
     const DEFAULT_TEAMS = [
       { id: "TEAM1",  pass: "t1",  brand: "Haldiram's",      plc: "Maturity",     share: 15.0, budget: 120, intro: "National powerhouse with massive General Trade reach and high brand trust." },
@@ -460,6 +491,88 @@
       7: { text: "Health & Baked Wave! Product upgrades and healthy NPDs see premium willingness.", cogsShock: 0 },
       8: { text: "Final Showdown! Balanced 4P execution and protected brand trust decide the winner.", cogsShock: 0 }
     };
+
+    // =========================================================================
+    // BREAKING NEWS OVERLAY & WEB AUDIO CHIME
+    // =========================================================================
+    function playBreakingNewsSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        // Classic 3-tone news bulletin alert chime
+        const notes = [
+          { freq: 587.33, start: 0.0,  dur: 0.14 }, // D5
+          { freq: 880.00, start: 0.16, dur: 0.14 }, // A5
+          { freq: 1174.66, start: 0.32, dur: 0.42 } // D6
+        ];
+        notes.forEach(n => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(n.freq, now + n.start);
+          gain.gain.setValueAtTime(0.001, now + n.start);
+          gain.gain.exponentialRampToValueAtTime(0.28, now + n.start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + n.start);
+          osc.stop(now + n.start + n.dur + 0.05);
+        });
+      } catch (e) {
+        console.warn("Audio alert skipped:", e);
+      }
+    }
+
+    function showBreakingNews(roundNum, force = false) {
+      if (!roundNum || roundNum < 2) return;
+      if (!force && roundNum === lastAnnouncedRound) return;
+      const macro = MACRO_EVENTS[roundNum];
+      if (!macro) return;
+
+      lastAnnouncedRound = roundNum;
+      const overlay = document.getElementById("breakingOverlay");
+      const progress = document.getElementById("bnProgress");
+      const countdownEl = document.getElementById("bnCountdown");
+
+      document.getElementById("bnRound").textContent = roundNum;
+      document.getElementById("bnText").textContent = macro.text;
+
+      // Reset timers & progress bar animation
+      if (newsDismissTimer) clearTimeout(newsDismissTimer);
+      if (newsCountdownInterval) clearInterval(newsCountdownInterval);
+
+      overlay.classList.remove("hidden");
+      progress.style.transition = "none";
+      progress.style.width = "100%";
+      void progress.offsetWidth; // force reflow
+      progress.style.transition = "width 10s linear";
+      progress.style.width = "0%";
+
+      let left = 10;
+      countdownEl.textContent = `Closing automatically in ${left}s`;
+      newsCountdownInterval = setInterval(() => {
+        left -= 1;
+        if (left > 0) {
+          countdownEl.textContent = `Closing automatically in ${left}s`;
+        } else {
+          clearInterval(newsCountdownInterval);
+        }
+      }, 1000);
+
+      playBreakingNewsSound();
+
+      newsDismissTimer = setTimeout(() => {
+        dismissBreakingNews();
+      }, 10000);
+    }
+
+    function dismissBreakingNews() {
+      if (newsDismissTimer) clearTimeout(newsDismissTimer);
+      if (newsCountdownInterval) clearInterval(newsCountdownInterval);
+      document.getElementById("breakingOverlay").classList.add("hidden");
+    }
 
     function buildInitialState() {
       const teams = {};
@@ -812,6 +925,8 @@
         gameRef.update(updates);
       } else if (action === "resetGame") {
         if (confirm("Reset the entire simulation back to Round 1? All scores and history will be cleared.")) {
+          lastAnnouncedRound = 0;
+          dismissBreakingNews();
           gameRef.set(buildInitialState());
         }
       }
@@ -934,8 +1049,13 @@
       if (gameState.round >= 2) {
         document.getElementById("macroBanner").classList.remove("hidden");
         document.getElementById("macroText").textContent = macro.text;
+        // Trigger full-screen breaking news overlay & sound once per new round
+        if (currentUser && gameState.round !== lastAnnouncedRound) {
+          showBreakingNews(gameState.round);
+        }
       } else {
         document.getElementById("macroBanner").classList.add("hidden");
+        lastAnnouncedRound = 1;
       }
 
       if (currentUser?.role === "faculty") renderFaculty();
