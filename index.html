@@ -158,7 +158,7 @@
             <span class="text-[11px] uppercase tracking-wider text-zinc-400">Active Macro Event</span>
             <button onclick="facultyAction('resetGame')" class="text-[10px] text-rose-400 hover:underline">Reset Entire Game</button>
           </div>
-          <div id="facMacroPreview" class="text-xs text-zinc-200 leading-relaxed">Normal market baseline. Consumer bots evaluating 4P balance fairly.</div>
+          <div id="facMacroPreview" class="text-xs text-zinc-200 leading-relaxed">Normal market baseline. 3-segment consumer bots evaluating 4P balance.</div>
         </div>
       </div>
 
@@ -174,7 +174,7 @@
         <div class="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
           <div>
             <h2 class="text-base font-bold text-white">Projected Leaderboard</h2>
-            <p class="text-xs text-zinc-400">Combined Indexed Score (Normalized to 500 at Round 0 across Lifecycle Stages)</p>
+            <p class="text-xs text-zinc-400">3-Segment Consumer Bot Engine (45% Mass Value • 35% Mainstream Family • 20% Urban Gen-Z/Health)</p>
           </div>
           <span class="text-[11px] px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-300">Savoury Namkeens</span>
         </div>
@@ -199,14 +199,17 @@
 
     <!-- 3. STUDENT PORTAL VIEW -->
     <section id="studentView" class="hidden space-y-6">
-      <div class="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div class="max-w-2xl">
-          <div class="flex items-center gap-2 mb-1">
+      <!-- EXPANDED BRAND DNA & AUDIENCE HEADER -->
+      <div class="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-l-4 border-l-emerald-500">
+        <div class="max-w-3xl space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
             <span id="stTeamId" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">TEAM 1</span>
             <span id="stPlcBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Maturity</span>
+            <span id="stSegmentBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Mainstream Family</span>
           </div>
           <h2 id="stBrandName" class="text-2xl font-bold text-white">Haldiram's</h2>
-          <p id="stBrandIntro" class="text-xs text-zinc-400 mt-1 leading-relaxed"></p>
+          <p id="stBrandIntro" class="text-xs text-zinc-300 leading-relaxed"></p>
+          <div id="stFitNote" class="text-[11px] text-amber-300/90 pt-0.5"></div>
         </div>
 
         <div class="grid grid-cols-3 gap-3 shrink-0">
@@ -419,18 +422,21 @@
           <p class="text-[10px] text-zinc-500">Spend at least <span class="text-amber-400 font-semibold">85%</span> of your budget to avoid the Option B Brand Equity penalty.</p>
         </div>
 
-        <div class="card p-5 space-y-4">
+        <!-- 4. TIERED NPD SELECTOR WITH BRAND FIT -->
+        <div class="card p-5 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-white">4. New Product Development (NPD)</h3>
-            <span id="lblNpdStatus" class="text-[11px] text-amber-400">20 AP (Max 2 per game)</span>
+            <span id="lblNpdStatus" class="text-[11px] text-amber-400">Max 2 per game • 1-Round Lag</span>
           </div>
-          <label id="npdLabelWrap" class="flex items-start gap-3 p-3 rounded-lg bg-[#07080c] border border-zinc-800 cursor-pointer hover:border-amber-500/50 transition">
-            <input id="inpNpd" type="checkbox" class="mt-1 accent-amber-500" onchange="updateLiveCalculations()" />
-            <div>
-              <div class="text-xs font-semibold text-white">Launch Limited-Edition Flavour / Healthy Variant</div>
-              <div class="text-[11px] text-zinc-400 mt-0.5">Costs 20 AP this round. Resets each round. <strong class="text-amber-300">1-Round Lag:</strong> Market Share &amp; Brand Equity boost kicks in next round.</div>
-            </div>
-          </label>
+          <select id="inpNpdType" onchange="updateLiveCalculations()"
+            class="w-full px-3 py-2.5 rounded-lg bg-[#07080c] border border-zinc-700 text-white text-xs focus:outline-none focus:border-amber-500">
+            <option value="none">None — No NPD this round (0 AP)</option>
+            <option value="flavour">Line Extension / Regional Flavour (10 AP)</option>
+            <option value="combo">Bonus Grammage / Value Combo Pouch ₹20–₹30 (15 AP)</option>
+            <option value="health">Health / Baked / Protein Variant (25 AP)</option>
+            <option value="radical">Radical / Fusion Snack Format (35 AP)</option>
+          </select>
+          <p id="npdDescText" class="text-[11px] text-zinc-400 leading-relaxed">Select an NPD tier to see AP cost and target impact. All NPDs have a <strong>1-round lag</strong> before hitting shelves. Launches out of sync with your brand DNA reduce Brand Trust.</p>
         </div>
       </div>
 
@@ -450,7 +456,7 @@
 
   <script>
     // =========================================================================
-    // 1. FIREBASE CONFIGURATION
+    // 1. FIREBASE CONFIGURATION & CONSTANTS
     // =========================================================================
     const firebaseConfig = {
       databaseURL: "https://mpi-simulation---namkeen-default-rtdb.asia-southeast1.firebasedatabase.app/"
@@ -458,6 +464,14 @@
 
     const MAX_NPDS_PER_GAME = 2;
     const MIN_GT_SHARE = 20;
+
+    const NPD_OPTIONS = {
+      none:    { label: "None", ap: 0,  eqBoost: 0,  shareBoost: 0,   desc: "No NPD launched this round. Resets automatically every round." },
+      flavour: { label: "Line Extension", ap: 10, eqBoost: 4,  shareBoost: 1.0, desc: "Classic low-risk flavour refresh (e.g., Chatpata Pudina, Achari Tadka). +4 Equity & gentle lift across segments next round." },
+      combo:   { label: "Value Combo",    ap: 15, eqBoost: 5,  shareBoost: 1.3, desc: "Pocket-friendly ₹20–₹30 extra-value or twin pouch for Kirana & family impulse buyers. Strongest in Mass Value." },
+      health:  { label: "Health/Baked",   ap: 25, eqBoost: 8,  shareBoost: 2.0, desc: "Roasted, baked, millet, or high-protein variant. Extra lift in Round 7 Health Wave & Urban Gen-Z/Health segment." },
+      radical: { label: "Radical Fusion", ap: 35, eqBoost: 11, shareBoost: 2.6, desc: "Bold new texture or global fusion format. High upside when aligned with brand DNA, big trust risk if out of sync." }
+    };
 
     let db = null;
     let gameRef = null;
@@ -470,20 +484,70 @@
     let newsCountdownInterval = null;
 
     const DEFAULT_TEAMS = [
-      { id: "TEAM1",  pass: "t1",  brand: "Haldiram's",      plc: "Maturity",     share: 15.0, budget: 120, intro: "National powerhouse with massive General Trade reach and high brand trust." },
-      { id: "TEAM2",  pass: "t2",  brand: "Balaji Wafers",   plc: "Growth",       share: 12.0, budget: 110, intro: "Value-for-money challenger dominating western India with larger pack grammage." },
-      { id: "TEAM3",  pass: "t3",  brand: "Bikaji Foods",    plc: "Growth",       share: 11.0, budget: 105, intro: "Ethnic savoury specialist scaling rapidly across Modern Trade and exports." },
-      { id: "TEAM4",  pass: "t4",  brand: "Too Yumm!",       plc: "Introduction", share: 8.0,  budget: 100, intro: "Baked/healthy snacking disruptor targeting urban Quick Commerce shoppers." },
-      { id: "TEAM5",  pass: "t5",  brand: "Bingo! Namkeen",  plc: "Growth",       share: 10.5, budget: 115, intro: "Backed by strong ITC distribution and bold youth-focused flavour launches." },
-      { id: "TEAM6",  pass: "t6",  brand: "Lay's Kurkure",   plc: "Maturity",     share: 11.5, budget: 120, intro: "Mass impulse leader built on heavy TV/digital presence and sharp price points." },
-      { id: "TEAM7",  pass: "t7",  brand: "Prataap Snacks",  plc: "Maturity",     share: 9.0,  budget: 95,  intro: "Yellow Diamond portfolio balancing Tier-2/3 affordability with tight margins." },
-      { id: "TEAM8",  pass: "t8",  brand: "Bikano",          plc: "Maturity",     share: 8.5,  budget: 95,  intro: "Legacy northern Indian favourite facing pressure from newer digital brands." },
-      { id: "TEAM9",  pass: "t9",  brand: "Garden Namkeen",  plc: "Decline",      share: 7.5,  budget: 85,  intro: "Classic heritage brand needing repositioning and NPD refresh to regain share." },
-      { id: "TEAM10", pass: "t10", brand: "DesiCrunch",      plc: "Introduction", share: 7.0,  budget: 90,  intro: "D2C-born artisanal namkeen startup winning Gen-Z on Quick Commerce." }
+      {
+        id: "TEAM1", pass: "t1", brand: "Haldiram's", plc: "Maturity", share: 15.0, budget: 120,
+        segment: "Mainstream Family & All-Channel Leader",
+        fit: ["flavour", "combo", "health"],
+        intro: "India's trusted heritage snacking powerhouse built on massive General Trade reach, family celebrations, and dependable taste. Shoppers expect authentic ethnic flavours, value packs, and credible better-for-you extensions."
+      },
+      {
+        id: "TEAM2", pass: "t2", brand: "Balaji Wafers", plc: "Growth", share: 12.0, budget: 110,
+        segment: "Mass Value / Kirana",
+        fit: ["flavour", "combo"],
+        intro: "Value-for-money challenger dominating western India with generous pack grammage and sharp ₹10–₹20 pricing. Core buyers are loyal to quantity and affordability over pricey fusion experiments."
+      },
+      {
+        id: "TEAM3", pass: "t3", brand: "Bikaji Foods", plc: "Growth", share: 11.0, budget: 105,
+        segment: "Mainstream Family / Modern Trade",
+        fit: ["flavour", "combo", "health"],
+        intro: "Ethnic savoury specialist scaling rapidly across Modern Trade and exports. Best known for traditional Bikaneri bhujia and namkeens, with growing credibility in wholesome regional snacking."
+      },
+      {
+        id: "TEAM4", pass: "t4", brand: "Too Yumm!", plc: "Introduction", share: 8.0, budget: 100,
+        segment: "Urban Gen-Z / Health & Q-Comm",
+        fit: ["flavour", "health", "radical"],
+        intro: "Baked, guilt-free snacking disruptor targeting fitness-conscious urban Quick Commerce shoppers. Your audience expects innovative healthy formats and bold new textures—not heavy deep-fried value packs."
+      },
+      {
+        id: "TEAM5", pass: "t5", brand: "Bingo! Namkeen", plc: "Growth", share: 10.5, budget: 115,
+        segment: "Mainstream Youth / Modern Trade",
+        fit: ["flavour", "radical"],
+        intro: "Backed by strong ITC distribution and quirky, youth-focused advertising. Gen-Z and college buyers expect adventurous, punchy, and slightly radical flavour twists from your brand."
+      },
+      {
+        id: "TEAM6", pass: "t6", brand: "Lay's Kurkure", plc: "Maturity", share: 11.5, budget: 120,
+        segment: "Mainstream Family & Youth Impulse",
+        fit: ["flavour", "combo", "radical"],
+        intro: "Mass impulse icon built on heavy TV/digital presence, sharp price points, and crunchy bold formats. Strong enough to pull trial across both family value pouches and radical youth launches."
+      },
+      {
+        id: "TEAM7", pass: "t7", brand: "Prataap Snacks", plc: "Maturity", share: 9.0, budget: 95,
+        segment: "Mass Value / Kirana",
+        fit: ["flavour", "combo"],
+        intro: "Yellow Diamond portfolio balancing Tier-2/3 affordability with tight manufacturing margins. Your Kirana base strongly favors familiar flavours and extra-grammage value packs."
+      },
+      {
+        id: "TEAM8", pass: "t8", brand: "Bikano", plc: "Maturity", share: 8.5, budget: 95,
+        segment: "Mass Value / Traditional Kirana",
+        fit: ["flavour", "combo"],
+        intro: "Legacy northern Indian favourite rooted in classic teatime namkeens and traditional mithai shops. Sudden radical fusion snacks risk alienating your loyal, conservative customer base."
+      },
+      {
+        id: "TEAM9", pass: "t9", brand: "Garden Namkeen", plc: "Decline", share: 7.5, budget: 85,
+        segment: "Mass Value / Heritage Regional",
+        fit: ["flavour", "combo"],
+        intro: "Classic heritage brand fighting to stay relevant against modern digital challengers. Needs careful value-led refreshes and familiar regional flavours before attempting extreme pivots."
+      },
+      {
+        id: "TEAM10", pass: "t10", brand: "DesiCrunch", plc: "Introduction", share: 7.0, budget: 90,
+        segment: "Urban Gen-Z / Health & Q-Comm",
+        fit: ["flavour", "health", "radical"],
+        intro: "D2C-born artisanal namkeen startup winning Gen-Z on Quick Commerce with small-batch spices, baked options, and trendy fusion snacks. Discount value packs clash with your premium startup image."
+      }
     ];
 
     const MACRO_EVENTS = {
-      1: { text: "Normal market baseline. Consumer bots evaluating 4P balance fairly.", cogsShock: 0 },
+      1: { text: "Normal market baseline. 3-segment consumer bots evaluating 4P balance.", cogsShock: 0 },
       2: { text: "Quick Commerce surge! Urban shoppers reward higher Q-Comm & digital visibility.", cogsShock: 0 },
       3: { text: "Commodity Inflation! Edible oil & gram flour spike Pack COGS by +₹1.40.", cogsShock: 1.4 },
       4: { text: "Festive Demand Peak! Brand equity and timely NPD launches drive extra trial.", cogsShock: 0.7 },
@@ -583,12 +647,14 @@
           id: t.id,
           brand: t.brand,
           plc: t.plc,
+          segment: t.segment,
+          fit: t.fit,
           intro: t.intro,
           share: t.share,
           index: 500,
           delta: 0,
           npdsUsed: 0,
-          pendingNpd: false,
+          pendingNpdType: null,
           budget: t.budget,
           shareScore: 50,
           profitScore: 50,
@@ -598,7 +664,7 @@
           lastDecision: {
             mrp: 20, shrink: 0, trade: 20, qcomm: 25, mt: 30, prodAp: 20,
             digital: defDig, tv: defTv, btl: defBtl, promo: defDig + defTv + defBtl,
-            npd: false, apUsed: 40
+            npdType: "none", apUsed: 40
           },
           history: []
         };
@@ -727,8 +793,8 @@
       if (distShift >= 25) distAp = 25;
       else if (distShift >= 10) distAp = 15;
 
-      const npdAp = dec.npd ? 20 : 0;
-      return priceAp + distAp + dec.prodAp + npdAp;
+      const npdInfo = NPD_OPTIONS[dec.npdType || "none"] || NPD_OPTIONS.none;
+      return priceAp + distAp + dec.prodAp + npdInfo.ap;
     }
 
     function readStudentForm() {
@@ -746,7 +812,7 @@
         tv,
         btl,
         promo: digital + tv + btl,
-        npd: document.getElementById("inpNpd").checked
+        npdType: document.getElementById("inpNpdType").value || "none"
       };
     }
 
@@ -763,33 +829,33 @@
       document.getElementById("inpDigital").value = d.digital ?? Math.round((t.budget * 0.35) / 5) * 5;
       document.getElementById("inpTv").value = d.tv ?? Math.round((t.budget * 0.35) / 5) * 5;
       document.getElementById("inpBtl").value = d.btl ?? Math.round((t.budget * 0.18) / 5) * 5;
-      document.getElementById("inpNpd").checked = false;
+      document.getElementById("inpNpdType").value = "none";
       updateLiveCalculations();
     }
 
     function updateLiveCalculations() {
       const team = currentUser && gameState ? gameState.teams[currentUser.id] : null;
-      const npdCheckbox = document.getElementById("inpNpd");
+      const npdSelect = document.getElementById("inpNpdType");
       const npdStatus = document.getElementById("lblNpdStatus");
-      const npdWrap = document.getElementById("npdLabelWrap");
 
       if (team) {
         const used = team.npdsUsed || 0;
         const limitReached = used >= MAX_NPDS_PER_GAME;
-        npdCheckbox.disabled = limitReached;
+        npdSelect.disabled = limitReached;
         if (limitReached) {
-          npdCheckbox.checked = false;
+          npdSelect.value = "none";
           npdStatus.textContent = `Limit Reached (${used} / ${MAX_NPDS_PER_GAME} used)`;
           npdStatus.className = "text-[11px] text-rose-400 font-semibold";
-          npdWrap.classList.add("opacity-50", "cursor-not-allowed");
         } else {
-          npdStatus.textContent = `20 AP (${used} / ${MAX_NPDS_PER_GAME} used)`;
+          npdStatus.textContent = `${used} / ${MAX_NPDS_PER_GAME} used • 1-Round Lag`;
           npdStatus.className = "text-[11px] text-amber-400";
-          npdWrap.classList.remove("opacity-50", "cursor-not-allowed");
         }
       }
 
       const dec = readStudentForm();
+      const npdInfo = NPD_OPTIONS[dec.npdType] || NPD_OPTIONS.none;
+      document.getElementById("npdDescText").textContent = npdInfo.desc;
+
       const maxCombinedNonGt = 100 - MIN_GT_SHARE;
       if (dec.qcomm + dec.mt > maxCombinedNonGt) {
         dec.mt = maxCombinedNonGt - dec.qcomm;
@@ -854,7 +920,6 @@
       const team = gameState.teams[currentUser.id];
       if (!team) return;
 
-      // Guard: prevent duplicate submissions or submitting when round is not LIVE
       if (gameState.status !== "LIVE") {
         alert(`Round ${gameState.round} is already closed/scored. Please wait for the next round.`);
         return;
@@ -865,7 +930,7 @@
       }
 
       const dec = readStudentForm();
-      if (dec.npd && (team.npdsUsed || 0) >= MAX_NPDS_PER_GAME) {
+      if (dec.npdType !== "none" && (team.npdsUsed || 0) >= MAX_NPDS_PER_GAME) {
         alert(`You have already used the maximum of ${MAX_NPDS_PER_GAME} NPDs.`);
         return;
       }
@@ -893,7 +958,7 @@
     }
 
     // =========================================================================
-    // 6. FACULTY ACTIONS & SCORING ENGINE (SINGLE-SCORE GUARD + 1-ROUND NPD LAG)
+    // 6. FACULTY ACTIONS & 3-SEGMENT CONSUMER BOT SCORING ENGINE
     // =========================================================================
     function facultyAction(action) {
       if (!gameState || !gameRef) return;
@@ -916,7 +981,6 @@
           gameRef.update({ timerSeconds: secs + 120 });
         }
       } else if (action === "lockAndCalculate") {
-        // Guard: prevent double-scoring the same round
         if (gameState.status === "SCORED") {
           alert(`Round ${gameState.round} is already scored! Click Next Round to proceed.`);
           return;
@@ -938,7 +1002,7 @@
         };
         Object.keys(gameState.teams).forEach(tid => {
           updates[`teams/${tid}/submitted`] = false;
-          updates[`teams/${tid}/lastDecision/npd`] = false;
+          updates[`teams/${tid}/lastDecision/npdType`] = "none";
         });
         gameRef.update(updates);
       } else if (action === "resetGame") {
@@ -955,17 +1019,23 @@
       const next = JSON.parse(JSON.stringify(state));
       const macro = MACRO_EVENTS[next.round] || { cogsShock: 0 };
       const teamIds = Object.keys(next.teams);
-      let totalAttract = 0;
+
+      let totalMass = 0, totalFamily = 0, totalUrban = 0;
       const scores = {};
 
       teamIds.forEach(tid => {
         const t = next.teams[tid];
-        const d = t.lastDecision || { mrp: 20, shrink: 0, trade: 20, qcomm: 25, mt: 30, prodAp: 20, digital: 35, tv: 35, btl: 20, promo: t.budget, npd: false, apUsed: 40 };
+        const defTeam = DEFAULT_TEAMS.find(x => x.id === tid) || { fit: ["flavour"] };
+        const fitList = Array.isArray(t.fit) ? t.fit : defTeam.fit;
+        const d = t.lastDecision || { mrp: 20, shrink: 0, trade: 20, qcomm: 25, mt: 30, prodAp: 20, digital: 35, tv: 35, btl: 20, promo: t.budget, npdType: "none", apUsed: 40 };
 
-        // 1-Round Lag: apply boost ONLY if an NPD was launched in the PREVIOUS round
-        const npdBoostActive = Boolean(t.pendingNpd);
-        // Check if a new NPD was launched THIS round (to take effect NEXT round)
-        const launchedNpdThisRound = Boolean(d.npd) && ((t.npdsUsed || 0) < MAX_NPDS_PER_GAME);
+        // 1-Round Lag for NPD
+        const activeNpdType = t.pendingNpdType && t.pendingNpdType !== "none" ? t.pendingNpdType : null;
+        const isNpdInSync = activeNpdType ? fitList.includes(activeNpdType) : true;
+        const npdOpt = activeNpdType ? (NPD_OPTIONS[activeNpdType] || NPD_OPTIONS.none) : null;
+
+        const chosenThisRound = d.npdType && d.npdType !== "none" ? d.npdType : "none";
+        const launchedNpdThisRound = chosenThisRound !== "none" && ((t.npdsUsed || 0) < MAX_NPDS_PER_GAME);
 
         const apUsed = d.apUsed ?? calcApCost(d);
         const gt = Math.max(MIN_GT_SHARE, 100 - d.qcomm - d.mt);
@@ -979,34 +1049,69 @@
         const spendRatio = t.budget > 0 ? totalPromo / t.budget : 1;
         const promoPenalty = spendRatio < 0.85 ? (0.85 - spendRatio) * 45 : 0;
 
+        // NPD Brand Fit Equity Delta (applied with 1-round lag)
+        let npdEqDelta = 0;
+        if (activeNpdType && npdOpt) {
+          if (isNpdInSync) {
+            npdEqDelta = npdOpt.eqBoost + (activeNpdType === "health" && next.round === 7 ? 3 : 0);
+          } else {
+            npdEqDelta = -6; // Mismatch penalty!
+          }
+        }
+
         const shrinkPenalty = d.shrink * (next.round === 6 ? 1.8 : 1.1);
-        const npdBoost = npdBoostActive ? 7 : 0;
         const equityScore = Math.max(10, Math.min(100,
-          t.equityScore * 0.65 + (d.prodAp * 0.55) + (spendRatio * 20) + npdBoost - shrinkPenalty - promoPenalty
+          t.equityScore * 0.65 + (d.prodAp * 0.55) + (spendRatio * 20) + npdEqDelta - shrinkPenalty - promoPenalty
         ));
 
-        const priceFactor = Math.max(0.4, (32 - d.mrp) / 14);
-        const tradeFactor = 0.7 + (d.trade / 50);
-        const qcommBoost = next.round === 2 ? d.qcomm * 0.012 : d.qcomm * 0.004;
-        const attract = (t.share * 0.45) + (priceFactor * 3.5) + (tradeFactor * 2.2) + (equityScore * 0.08) + qcommBoost + (npdBoostActive ? 1.8 : 0);
+        const priceFactor = Math.max(0.35, (32 - d.mrp) / 14);
+        const tradeFactor = 0.65 + (d.trade / 50);
 
-        totalAttract += attract;
-        scores[tid] = { attract, profitScore, equityScore, spendRatio, promoPenalty, d, npdBoostActive, launchedNpdThisRound, totalPromo, apUsed, gt };
+        // Segment-specific NPD lift (only strong if in sync)
+        const npdShareBase = (activeNpdType && npdOpt && isNpdInSync) ? npdOpt.shareBoost : 0;
+        const npdMass   = (activeNpdType === "combo" ? npdShareBase * 1.4 : activeNpdType === "flavour" ? npdShareBase * 0.9 : npdShareBase * 0.25);
+        const npdFamily = (activeNpdType === "flavour" || activeNpdType === "combo" || activeNpdType === "health" ? npdShareBase * 1.0 : npdShareBase * 0.6);
+        const npdUrban  = (activeNpdType === "health" || activeNpdType === "radical" ? npdShareBase * 1.5 : npdShareBase * 0.4);
+
+        // 3 Consumer Segments (Weighted 45% Mass / 35% Family / 20% Urban)
+        const dig = d.digital || 0;
+        const tv  = d.tv || 0;
+        const btl = d.btl || 0;
+
+        const attractMass = (t.share * 0.40) + (priceFactor * 4.2) + (tradeFactor * (next.round === 5 ? 3.5 : 2.6)) + (gt * 0.05) + (btl * 0.02) + npdMass;
+        const attractFamily = (t.share * 0.45) + (priceFactor * 2.4) + (equityScore * 0.09) + (d.mt * 0.05) + (tv * 0.03) + npdFamily;
+        const attractUrban = (t.share * 0.30) + (equityScore * 0.08) + (d.prodAp * 0.06) + (d.qcomm * (next.round === 2 ? 0.14 : 0.08)) + (dig * 0.04) + npdUrban;
+
+        totalMass += attractMass;
+        totalFamily += attractFamily;
+        totalUrban += attractUrban;
+
+        scores[tid] = {
+          attractMass, attractFamily, attractUrban,
+          profitScore, equityScore, spendRatio, promoPenalty, d,
+          activeNpdType, isNpdInSync, npdOpt, launchedNpdThisRound, chosenThisRound,
+          totalPromo, apUsed, gt
+        };
       });
 
       teamIds.forEach(tid => {
         const t = next.teams[tid];
         const sc = scores[tid];
-        const newShare = totalAttract > 0 ? (sc.attract / totalAttract) * 100 : 10;
+        const shMass   = totalMass > 0 ? (sc.attractMass / totalMass) * 100 : 10;
+        const shFamily = totalFamily > 0 ? (sc.attractFamily / totalFamily) * 100 : 10;
+        const shUrban  = totalUrban > 0 ? (sc.attractUrban / totalUrban) * 100 : 10;
+
+        // Weighted total market share across the 3 realistic segments
+        const newShare = (shMass * 0.45) + (shFamily * 0.35) + (shUrban * 0.20);
         const shareScore = Math.max(10, Math.min(100, newShare * 5.2));
         const newIndex = Math.round(t.index * 0.55 + (shareScore * 4.0 + sc.profitScore * 3.0 + sc.equityScore * 3.0) * 0.45);
         const delta = newIndex - t.index;
 
         if (sc.launchedNpdThisRound) {
           t.npdsUsed = (t.npdsUsed || 0) + 1;
-          t.pendingNpd = true;
+          t.pendingNpdType = sc.chosenThisRound;
         } else {
-          t.pendingNpd = false;
+          t.pendingNpdType = null;
         }
 
         t.share = Number(newShare.toFixed(1));
@@ -1017,17 +1122,20 @@
         t.index = newIndex;
 
         if (sc.launchedNpdThisRound) {
-          t.marketHint = `NPD launched this round (20 AP). Its Brand Equity & Share boost will take effect in Round ${next.round + 1}.`;
-        } else if (sc.npdBoostActive) {
-          t.marketHint = `Your previous round's NPD boost hit the market this round (+7 Equity, +1.8 Share weight)!`;
+          const nm = (NPD_OPTIONS[sc.chosenThisRound] || NPD_OPTIONS.none).label;
+          t.marketHint = `${nm} NPD launched this round. Its Brand Fit & segment impact will hit shelves in Round ${next.round + 1}.`;
+        } else if (sc.activeNpdType && sc.npdOpt) {
+          t.marketHint = sc.isNpdInSync
+            ? `Great Brand Fit! Your ${sc.npdOpt.label} NPD resonated in its target segment (+${sc.npdOpt.eqBoost} Equity).`
+            : `NPD Mismatch! Your ${sc.npdOpt.label} launch felt out of sync with ${t.brand}'s core audience (-6 Brand Trust).`;
         } else if (sc.promoPenalty > 0) {
           t.marketHint = `Promo spend was ${Math.round(sc.spendRatio * 100)}% (<85%). Option B equity penalty applied.`;
         } else if (sc.d.shrink >= 10) {
           t.marketHint = `Heavy shrinkflation (${sc.d.shrink}%) protected margin but eroded Brand Trust.`;
         } else {
           t.marketHint = delta >= 0
-            ? `Strong 4P balance! You gained +${delta} Index points this round.`
-            : `Market pressure trimmed ${Math.abs(delta)} Index points. Review your 4P mix.`;
+            ? `Strong 4P balance across segments! You gained +${delta} Index points.`
+            : `Segment competition trimmed ${Math.abs(delta)} Index points. Review your 4P mix.`;
         }
 
         if (!Array.isArray(t.history)) t.history = [];
@@ -1039,7 +1147,7 @@
           qcomm: sc.d.qcomm,
           mt: sc.d.mt,
           gt: sc.gt,
-          npd: sc.launchedNpdThisRound,
+          npdLabel: sc.launchedNpdThisRound ? (NPD_OPTIONS[sc.chosenThisRound]?.label || "NPD") : null,
           apUsed: sc.apUsed,
           promo: sc.totalPromo,
           budget: t.budget,
@@ -1115,17 +1223,20 @@
     function renderStudent() {
       const t = gameState.teams[currentUser.id];
       if (!t) return;
+      const defTeam = DEFAULT_TEAMS.find(x => x.id === t.id) || {};
+      const fitList = Array.isArray(t.fit) ? t.fit : (defTeam.fit || []);
 
-      // Auto-uncheck NPD checkbox whenever a new round starts, even if the student stayed logged in
       if (gameState.round !== lastStudentRound) {
         lastStudentRound = gameState.round;
-        document.getElementById("inpNpd").checked = false;
+        document.getElementById("inpNpdType").value = "none";
       }
 
       document.getElementById("stTeamId").textContent = t.id;
       document.getElementById("stPlcBadge").textContent = t.plc;
+      document.getElementById("stSegmentBadge").textContent = t.segment || defTeam.segment || "Core Market";
       document.getElementById("stBrandName").textContent = t.brand;
-      document.getElementById("stBrandIntro").textContent = t.intro;
+      document.getElementById("stBrandIntro").textContent = t.intro || defTeam.intro || "";
+      document.getElementById("stFitNote").textContent = "Natural NPD Brand Fit: " + fitList.map(k => (NPD_OPTIONS[k]?.label || k)).join(" • ");
       document.getElementById("stIndex").textContent = t.index;
       document.getElementById("stShare").textContent = `${t.share.toFixed(1)}%`;
 
@@ -1163,7 +1274,7 @@
         const deltaColor = h.delta > 0 ? "text-emerald-400" : h.delta < 0 ? "text-rose-400" : "text-zinc-400";
         const deltaSign = h.delta > 0 ? "+" : "";
         const promoClass = h.underSpent ? "text-rose-400 font-semibold" : "text-zinc-200";
-        const npdBadge = h.npd ? ` <span class="ml-1 px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">NPD</span>` : "";
+        const npdBadge = h.npdLabel ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">${h.npdLabel}</span>` : "";
         return `
           <tr class="hover:bg-zinc-900/50">
             <td class="py-2.5 px-4 font-bold text-white num">R${h.round}</td>
