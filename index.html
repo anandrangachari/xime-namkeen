@@ -252,6 +252,10 @@
             <div id="diagBudget" class="text-base font-bold text-emerald-400 num">₹120 L</div>
           </div>
         </div>
+        <div id="consultantBriefBox" class="hidden mt-3 p-3.5 rounded-lg bg-violet-500/10 border border-violet-500/35 text-xs text-violet-100 leading-relaxed">
+          <div class="font-bold uppercase tracking-wider text-[10px] text-violet-300 mb-1">Latest Marketing Consultant Brief (Private)</div>
+          <div id="consultantBriefText"></div>
+        </div>
       </div>
 
       <!-- PRIVATE ROUND-BY-ROUND HISTORY TABLE -->
@@ -440,6 +444,22 @@
         </div>
       </div>
 
+      <!-- 5. HIRE MARKETING CONSULTANT (80 AP • MAX 2 PER GAME) -->
+      <div class="card p-5 border border-violet-500/35 bg-violet-950/10">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-bold text-white">5. Hire Marketing Consultant</h3>
+          <span id="lblConsultantStatus" class="text-[11px] text-violet-300 font-semibold">0 / 2 used • 80 AP</span>
+        </div>
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input id="inpConsultant" type="checkbox" onchange="updateLiveCalculations()"
+            class="mt-0.5 h-4 w-4 accent-violet-500 rounded cursor-pointer" />
+          <div class="text-xs text-zinc-300 leading-relaxed">
+            <span class="font-semibold text-white">Book a Senior FMCG Marketing Consultant this round (+80 AP)</span><br />
+            <span class="text-zinc-400">Leaves 20 AP for light price/channel tweaks. Unlocks a tailored private <strong class="text-violet-300">Consultant Brief</strong> after scoring—analyzing your brand's segment, 4P gaps, NPD fit, and the upcoming macro event. Resets each round.</span>
+          </div>
+        </label>
+      </div>
+
       <!-- SUBMIT BAR -->
       <div class="card p-5 flex flex-wrap items-center justify-between gap-4 border-emerald-500/30">
         <div>
@@ -463,6 +483,8 @@
     };
 
     const MAX_NPDS_PER_GAME = 2;
+    const MAX_CONSULTANTS_PER_GAME = 2;
+    const CONSULTANT_AP_COST = 80;
     const MIN_GT_SHARE = 20;
 
     const NPD_OPTIONS = {
@@ -654,6 +676,8 @@
           index: 500,
           delta: 0,
           npdsUsed: 0,
+          consultantsUsed: 0,
+          consultantBrief: null,
           pendingNpdType: null,
           budget: t.budget,
           shareScore: 50,
@@ -664,7 +688,7 @@
           lastDecision: {
             mrp: 20, shrink: 0, trade: 20, qcomm: 25, mt: 30, prodAp: 20,
             digital: defDig, tv: defTv, btl: defBtl, promo: defDig + defTv + defBtl,
-            npdType: "none", apUsed: 40
+            npdType: "none", hireConsultant: false, apUsed: 40
           },
           history: []
         };
@@ -794,7 +818,8 @@
       else if (distShift >= 10) distAp = 15;
 
       const npdInfo = NPD_OPTIONS[dec.npdType || "none"] || NPD_OPTIONS.none;
-      return priceAp + distAp + dec.prodAp + npdInfo.ap;
+      const consultantAp = dec.hireConsultant ? CONSULTANT_AP_COST : 0;
+      return priceAp + distAp + dec.prodAp + npdInfo.ap + consultantAp;
     }
 
     function readStudentForm() {
@@ -812,7 +837,8 @@
         tv,
         btl,
         promo: digital + tv + btl,
-        npdType: document.getElementById("inpNpdType").value || "none"
+        npdType: document.getElementById("inpNpdType").value || "none",
+        hireConsultant: document.getElementById("inpConsultant").checked
       };
     }
 
@@ -830,6 +856,7 @@
       document.getElementById("inpTv").value = d.tv ?? Math.round((t.budget * 0.35) / 5) * 5;
       document.getElementById("inpBtl").value = d.btl ?? Math.round((t.budget * 0.18) / 5) * 5;
       document.getElementById("inpNpdType").value = "none";
+      document.getElementById("inpConsultant").checked = false;
       updateLiveCalculations();
     }
 
@@ -849,6 +876,20 @@
         } else {
           npdStatus.textContent = `${used} / ${MAX_NPDS_PER_GAME} used • 1-Round Lag`;
           npdStatus.className = "text-[11px] text-amber-400";
+        }
+
+        const cUsed = team.consultantsUsed || 0;
+        const cLimit = cUsed >= MAX_CONSULTANTS_PER_GAME;
+        const cInp = document.getElementById("inpConsultant");
+        const cStatus = document.getElementById("lblConsultantStatus");
+        cInp.disabled = cLimit;
+        if (cLimit) {
+          cInp.checked = false;
+          cStatus.textContent = `Limit Reached (${cUsed} / ${MAX_CONSULTANTS_PER_GAME} used)`;
+          cStatus.className = "text-[11px] text-rose-400 font-semibold";
+        } else {
+          cStatus.textContent = `${cUsed} / ${MAX_CONSULTANTS_PER_GAME} used • ${CONSULTANT_AP_COST} AP`;
+          cStatus.className = "text-[11px] text-violet-300 font-semibold";
         }
       }
 
@@ -934,6 +975,10 @@
         alert(`You have already used the maximum of ${MAX_NPDS_PER_GAME} NPDs.`);
         return;
       }
+      if (dec.hireConsultant && (team.consultantsUsed || 0) >= MAX_CONSULTANTS_PER_GAME) {
+        alert(`You have already used the maximum of ${MAX_CONSULTANTS_PER_GAME} Marketing Consultations.`);
+        return;
+      }
       if (dec.qcomm + dec.mt > 100 - MIN_GT_SHARE) {
         alert(`General Trade (Kiranas) must be at least ${MIN_GT_SHARE}%. Please reduce Quick Commerce or Modern Trade.`);
         return;
@@ -1003,6 +1048,7 @@
         Object.keys(gameState.teams).forEach(tid => {
           updates[`teams/${tid}/submitted`] = false;
           updates[`teams/${tid}/lastDecision/npdType`] = "none";
+          updates[`teams/${tid}/lastDecision/hireConsultant`] = false;
         });
         gameRef.update(updates);
       } else if (action === "resetGame") {
@@ -1112,6 +1158,21 @@
           t.pendingNpdType = sc.chosenThisRound;
         } else {
           t.pendingNpdType = null;
+        }
+
+        if (sc.d.hireConsultant && (t.consultantsUsed || 0) < MAX_CONSULTANTS_PER_GAME) {
+          t.consultantsUsed = (t.consultantsUsed || 0) + 1;
+          const nextMacro = MACRO_EVENTS[next.round + 1];
+          const tips = [];
+          const fitList = Array.isArray(t.fit) ? t.fit : (DEFAULT_TEAMS.find(x => x.id === tid)?.fit || ["flavour"]);
+          if (sc.d.shrink >= 8) tips.push(`High shrinkflation (${sc.d.shrink}%) is eroding Brand Trust—ease it back before Round 6 backlash.`);
+          if (sc.spendRatio < 0.85) tips.push(`You only spent ${Math.round(sc.spendRatio * 100)}% of your promo budget; hit at least 85% to stop equity penalties.`);
+          if (sc.profitScore < 45) tips.push(`Unit margins are tight (Profit Score ${Math.round(sc.profitScore)}/100); consider nudging MRP up ₹1–₹2 or trimming trade margin.`);
+          if ((t.segment || "").includes("Urban") && sc.d.qcomm < 30) tips.push(`Your Urban Gen-Z/Health base needs stronger Quick Commerce presence (currently ${sc.d.qcomm}%).`);
+          if ((t.segment || "").includes("Mass Value") && sc.gt < 45) tips.push(`Your Mass Value/Kirana base relies heavily on General Trade (currently ${sc.gt}%).`);
+          tips.push(`Best-fit NPD options for ${t.brand}: ${fitList.map(k => NPD_OPTIONS[k]?.label || k).join(", ")}.`);
+          if (nextMacro) tips.push(`Heads-up for Round ${next.round + 1}: "${nextMacro.text}"`);
+          t.consultantBrief = `Round ${next.round} Advisory — ${tips.join(" ")}`;
         }
 
         t.share = Number(newShare.toFixed(1));
@@ -1229,6 +1290,7 @@
       if (gameState.round !== lastStudentRound) {
         lastStudentRound = gameState.round;
         document.getElementById("inpNpdType").value = "none";
+        document.getElementById("inpConsultant").checked = false;
       }
 
       document.getElementById("stTeamId").textContent = t.id;
@@ -1246,6 +1308,13 @@
       document.getElementById("diagBudget").textContent = `₹${t.budget} L`;
       document.getElementById("lblBudgetCap").textContent = `Max: ₹${t.budget} L`;
       document.getElementById("stMarketHint").textContent = t.marketHint || "";
+      const briefBox = document.getElementById("consultantBriefBox");
+      if (t.consultantBrief) {
+        briefBox.classList.remove("hidden");
+        document.getElementById("consultantBriefText").textContent = t.consultantBrief;
+      } else {
+        briefBox.classList.add("hidden");
+      }
 
       const statusEl = document.getElementById("submitStatusText");
       if (t.submitted) {
