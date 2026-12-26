@@ -444,18 +444,18 @@
         </div>
       </div>
 
-      <!-- 5. HIRE MARKETING CONSULTANT (80 AP • MAX 2 PER GAME) -->
+      <!-- 5. HIRE MARKETING CONSULTANT (50 AP • MAX 2 PER GAME) -->
       <div class="card p-5 border border-violet-500/35 bg-violet-950/10">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <h3 class="text-sm font-bold text-white">5. Hire Marketing Consultant</h3>
-          <span id="lblConsultantStatus" class="text-[11px] text-violet-300 font-semibold">0 / 2 used • 80 AP</span>
+          <span id="lblConsultantStatus" class="text-[11px] text-violet-300 font-semibold">0 / 2 used • 50 AP</span>
         </div>
         <label class="flex items-start gap-3 cursor-pointer">
           <input id="inpConsultant" type="checkbox" onchange="updateLiveCalculations()"
             class="mt-0.5 h-4 w-4 accent-violet-500 rounded cursor-pointer" />
           <div class="text-xs text-zinc-300 leading-relaxed">
-            <span class="font-semibold text-white">Book a Senior FMCG Marketing Consultant this round (+80 AP)</span><br />
-            <span class="text-zinc-400">Leaves 20 AP for light price/channel tweaks. Unlocks a tailored private <strong class="text-violet-300">Consultant Brief</strong> after scoring—analyzing your brand's segment, 4P gaps, NPD fit, and the upcoming macro event. Resets each round.</span>
+            <span class="font-semibold text-white">Book a Senior FMCG Marketing Consultant this round (+50 AP)</span><br />
+            <span class="text-zinc-400">Leaves 50 AP for price, channel, and upgrade adjustments. Unlocks a tailored private <strong class="text-violet-300">Consultant Brief</strong> after scoring—analyzing your brand's segment, 4P gaps, NPD fit, and the upcoming macro event. Resets each round.</span>
           </div>
         </label>
       </div>
@@ -484,7 +484,7 @@
 
     const MAX_NPDS_PER_GAME = 2;
     const MAX_CONSULTANTS_PER_GAME = 2;
-    const CONSULTANT_AP_COST = 80;
+    const CONSULTANT_AP_COST = 50;
     const MIN_GT_SHARE = 20;
 
     const NPD_OPTIONS = {
