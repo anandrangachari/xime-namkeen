@@ -145,6 +145,7 @@
               <button onclick="facultyAction('addTime')" class="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold">+2 Min</button>
               <button onclick="facultyAction('lockAndCalculate')" id="btnLockScore" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold disabled:opacity-40">🔒 Lock &amp; Score Round</button>
               <button onclick="facultyAction('nextRound')" id="btnNextRound" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold disabled:opacity-40" disabled>Next Round →</button>
+              <button onclick="toggleTestAudio()" id="btnTestAudio" class="px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">🔊 Test Audio</button>
             </div>
           </div>
           <div class="text-right">
@@ -585,7 +586,57 @@
     const breakingNewsAudio = new Audio("./breaking-news.mp3");
     breakingNewsAudio.preload = "auto";
 
+    let isTestAudioPlaying = false;
+    let testAudioTimeout = null;
+
+    function toggleTestAudio() {
+      const btn = document.getElementById("btnTestAudio");
+      if (isTestAudioPlaying) {
+        stopTestAudio();
+        return;
+      }
+      try {
+        breakingNewsAudio.currentTime = 0;
+        const playPromise = breakingNewsAudio.play();
+        isTestAudioPlaying = true;
+        if (btn) {
+          btn.textContent = "⏹ Stop Audio";
+          btn.className = "px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold";
+        }
+        if (testAudioTimeout) clearTimeout(testAudioTimeout);
+        testAudioTimeout = setTimeout(() => {
+          stopTestAudio();
+        }, 5000);
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(err => {
+            console.warn("Test audio failed:", err);
+            stopTestAudio();
+            alert("Could not play breaking-news.mp3. Check that the file is uploaded and your tab is unmuted.");
+          });
+        }
+      } catch (e) {
+        console.warn("Test audio error:", e);
+        stopTestAudio();
+      }
+    }
+
+    function stopTestAudio() {
+      if (testAudioTimeout) clearTimeout(testAudioTimeout);
+      try {
+        breakingNewsAudio.pause();
+        breakingNewsAudio.currentTime = 0;
+      } catch (e) {}
+      isTestAudioPlaying = false;
+      const btn = document.getElementById("btnTestAudio");
+      if (btn) {
+        btn.textContent = "🔊 Test Audio";
+        btn.className = "px-3.5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold";
+      }
+    }
+
     function playBreakingNewsSound() {
+      // Faculty-only audio: prevents cacophony across 10 student laptops
+      if (!currentUser || currentUser.role !== "faculty") return;
       try {
         breakingNewsAudio.currentTime = 0;
         breakingNewsAudio.play().catch(err => {
@@ -641,10 +692,7 @@
     function dismissBreakingNews() {
       if (newsDismissTimer) clearTimeout(newsDismissTimer);
       if (newsCountdownInterval) clearInterval(newsCountdownInterval);
-      try {
-        breakingNewsAudio.pause();
-        breakingNewsAudio.currentTime = 0;
-      } catch (e) {}
+      stopTestAudio();
       document.getElementById("breakingOverlay").classList.add("hidden");
     }
 
