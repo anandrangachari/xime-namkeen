@@ -1140,7 +1140,14 @@
         const t = next.teams[tid];
         const sc = scores[tid];
         const moveDelta = sc.moveScore - avgMoveScore;
-        const multiplier = Math.max(0.75, Math.min(1.25, 1 + (MOVE_SWING_K * moveDelta)));
+        let effectiveMove = MOVE_SWING_K * moveDelta;
+        // Diminishing returns (real-world market resistance) above 14% share:
+        // Leaders face saturation & retaliation, making further gains harder
+        if (effectiveMove > 0 && t.share > 14.0) {
+          const saturationFactor = Math.max(0.35, 1 - (t.share - 14.0) * 0.08);
+          effectiveMove *= saturationFactor;
+        }
+        const multiplier = Math.max(0.75, Math.min(1.25, 1 + effectiveMove));
         const adjusted = Math.max(1.0, t.share * multiplier);
         rawNewShares[tid] = adjusted;
         sumRawShares += adjusted;
