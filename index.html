@@ -1055,7 +1055,7 @@
       const macro = MACRO_EVENTS[next.round] || { cogsShock: 0 };
       const teamIds = Object.keys(next.teams);
 
-      let totalMass = 0, totalFamily = 0, totalUrban = 0;
+      let totalMoveScore = 0;
       const scores = {};
 
       teamIds.forEach(tid => {
@@ -1108,36 +1108,49 @@
         const npdFamily = (activeNpdType === "flavour" || activeNpdType === "combo" || activeNpdType === "health" ? npdShareBase * 1.0 : npdShareBase * 0.6);
         const npdUrban  = (activeNpdType === "health" || activeNpdType === "radical" ? npdShareBase * 1.5 : npdShareBase * 0.4);
 
-        // 3 Consumer Segments (Weighted 45% Mass / 35% Family / 20% Urban)
-        const dig = d.digital || 0;
-        const tv  = d.tv || 0;
-        const btl = d.btl || 0;
+        // Normalized promo mix ratios (so move effectiveness depends on decisions, not raw budget size)
+        const digRatio = t.budget > 0 ? (d.digital || 0) / t.budget : 0;
+        const tvRatio  = t.budget > 0 ? (d.tv || 0) / t.budget : 0;
+        const btlRatio = t.budget > 0 ? (d.btl || 0) / t.budget : 0;
 
-        const attractMass = (t.share * 0.40) + (priceFactor * 4.2) + (tradeFactor * (next.round === 5 ? 3.5 : 2.6)) + (gt * 0.05) + (btl * 0.02) + npdMass;
-        const attractFamily = (t.share * 0.45) + (priceFactor * 2.4) + (equityScore * 0.09) + (d.mt * 0.05) + (tv * 0.03) + npdFamily;
-        const attractUrban = (t.share * 0.30) + (equityScore * 0.08) + (d.prodAp * 0.06) + (d.qcomm * (next.round === 2 ? 0.14 : 0.08)) + (dig * 0.04) + npdUrban;
+        // 3 Consumer Segments — Pure Move Effectiveness (NO t.share bias inside)
+        const moveMass   = (priceFactor * 4.2) + (tradeFactor * (next.round === 5 ? 3.5 : 2.6)) + (gt * 0.05) + (btlRatio * 2.2) + npdMass;
+        const moveFamily = (priceFactor * 2.4) + (equityScore * 0.09) + (d.mt * 0.05) + (tvRatio * 3.0) + npdFamily;
+        const moveUrban  = (equityScore * 0.08) + (d.prodAp * 0.06) + (d.qcomm * (next.round === 2 ? 0.14 : 0.08)) + (digRatio * 3.6) + npdUrban;
 
-        totalMass += attractMass;
-        totalFamily += attractFamily;
-        totalUrban += attractUrban;
+        // Weighted Move Score across the 3 segments (45% Mass / 35% Family / 20% Urban)
+        const moveScore = (moveMass * 0.45) + (moveFamily * 0.35) + (moveUrban * 0.20);
+        totalMoveScore += moveScore;
 
         scores[tid] = {
-          attractMass, attractFamily, attractUrban,
+          moveScore,
           profitScore, equityScore, spendRatio, promoPenalty, d,
           activeNpdType, isNpdInSync, npdOpt, launchedNpdThisRound, chosenThisRound,
           totalPromo, apUsed, gt
         };
       });
 
+      const avgMoveScore = teamIds.length > 0 ? totalMoveScore / teamIds.length : 1;
+      // Moderate swing factor (k = 0.06): ~±1.0% to ±2.0% share move per round for strong/weak plays
+      const MOVE_SWING_K = 0.06;
+      const rawNewShares = {};
+      let sumRawShares = 0;
+
       teamIds.forEach(tid => {
         const t = next.teams[tid];
         const sc = scores[tid];
-        const shMass   = totalMass > 0 ? (sc.attractMass / totalMass) * 100 : 10;
-        const shFamily = totalFamily > 0 ? (sc.attractFamily / totalFamily) * 100 : 10;
-        const shUrban  = totalUrban > 0 ? (sc.attractUrban / totalUrban) * 100 : 10;
+        const moveDelta = sc.moveScore - avgMoveScore;
+        const multiplier = Math.max(0.75, Math.min(1.25, 1 + (MOVE_SWING_K * moveDelta)));
+        const adjusted = Math.max(1.0, t.share * multiplier);
+        rawNewShares[tid] = adjusted;
+        sumRawShares += adjusted;
+      });
 
-        // Weighted total market share across the 3 realistic segments
-        const newShare = (shMass * 0.45) + (shFamily * 0.35) + (shUrban * 0.20);
+      teamIds.forEach(tid => {
+        const t = next.teams[tid];
+        const sc = scores[tid];
+        // Re-normalize cleanly so all 10 teams always sum to 100.0%
+        const newShare = sumRawShares > 0 ? (rawNewShares[tid] / sumRawShares) * 100 : t.share;
         const shareScore = Math.max(10, Math.min(100, newShare * 5.2));
         const newIndex = Math.round(t.index * 0.55 + (shareScore * 4.0 + sc.profitScore * 3.0 + sc.equityScore * 3.0) * 0.45);
         const delta = newIndex - t.index;
