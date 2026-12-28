@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>XIME FMCG Simulation — Indian Savoury Namkeens</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <!-- Firebase Compat SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -194,6 +195,29 @@
             </thead>
             <tbody id="leaderboardBody" class="divide-y divide-zinc-800/70"></tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- LIVE ROUND-BY-ROUND TRAJECTORY CHART (FACULTY) -->
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Round-by-Round Trajectory</h3>
+            <p class="text-xs text-zinc-400">Live movement across all 10 brands from Start through the latest scored round.</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-[#07080c] p-1 rounded-lg border border-zinc-800">
+            <button id="tabShareTrend" onclick="switchFacultyTrendTab('share')"
+              class="px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 text-white transition">
+              Market Share Trend
+            </button>
+            <button id="tabIndexTrend" onclick="switchFacultyTrendTab('index')"
+              class="px-3 py-1.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white transition">
+              Combined Index Trend
+            </button>
+          </div>
+        </div>
+        <div class="relative w-full h-80 md:h-96">
+          <canvas id="facultyTrendChart"></canvas>
         </div>
       </div>
     </section>
@@ -1324,18 +1348,170 @@
         </div>
       `).join("");
 
+      // Compute previous round ranks for ▲ / ▼ badges
+      const prevRanks = {};
+      const hasPrevHistory = teams.some(t => Array.isArray(t.history) && t.history.length >= 2);
+      if (hasPrevHistory) {
+        const prevSorted = [...teams].sort((a, b) => {
+          const ha = Array.isArray(a.history) && a.history.length >= 2 ? a.history[a.history.length - 2].index : 500;
+          const hb = Array.isArray(b.history) && b.history.length >= 2 ? b.history[b.history.length - 2].index : 500;
+          return hb - ha;
+        });
+        prevSorted.forEach((t, idx) => { prevRanks[t.id] = idx + 1; });
+      }
+
       const sorted = [...teams].sort((a, b) => b.index - a.index);
-      document.getElementById("leaderboardBody").innerHTML = sorted.map((t, i) => `
+      document.getElementById("leaderboardBody").innerHTML = sorted.map((t, i) => {
+        const rank = i + 1;
+        let rankBadge = "";
+        if (hasPrevHistory && prevRanks[t.id]) {
+          const diff = prevRanks[t.id] - rank;
+          if (diff > 0) rankBadge = `<span class="ml-1.5 text-[10px] font-bold text-emerald-400">▲${diff}</span>`;
+          else if (diff < 0) rankBadge = `<span class="ml-1.5 text-[10px] font-bold text-rose-400">▼${Math.abs(diff)}</span>`;
+          else rankBadge = `<span class="ml-1.5 text-[10px] text-zinc-600">—</span>`;
+        }
+
+        // Compute Market Share Δ vs previous round (or starting share after Round 1)
+        const defTeam = DEFAULT_TEAMS.find(x => x.id === t.id);
+        const hist = Array.isArray(t.history) ? t.history : [];
+        let shareDelta = 0;
+        if (hist.length >= 2) {
+          shareDelta = t.share - hist[hist.length - 2].share;
+        } else if (hist.length === 1 && defTeam) {
+          shareDelta = t.share - defTeam.share;
+        }
+        const sdRounded = Number(shareDelta.toFixed(1));
+        const shareDeltaBadge = hist.length >= 1
+          ? `<span class="ml-1.5 text-[10px] font-semibold num ${sdRounded > 0 ? 'text-emerald-400' : sdRounded < 0 ? 'text-rose-400' : 'text-zinc-500'}">(${sdRounded > 0 ? '+' : ''}${sdRounded.toFixed(1)}%)</span>`
+          : "";
+
+        return `
         <tr class="hover:bg-zinc-900/50">
-          <td class="py-3 px-4 font-bold text-zinc-400 num">#${i + 1}</td>
+          <td class="py-3 px-4 font-bold text-zinc-400 num">#${rank}${rankBadge}</td>
           <td class="py-3 px-4"><div class="font-semibold text-white">${t.brand}</div><div class="text-[11px] text-zinc-500">${t.id}</div></td>
           <td class="py-3 px-4 text-xs text-zinc-300">${t.plc}</td>
-          <td class="py-3 px-4 text-right font-semibold text-emerald-400 num">${t.share.toFixed(1)}%</td>
+          <td class="py-3 px-4 text-right font-semibold text-emerald-400 num">${t.share.toFixed(1)}%${shareDeltaBadge}</td>
           <td class="py-3 px-4 text-right font-bold text-white num">${t.index}</td>
           <td class="py-3 px-4 text-right font-semibold num ${t.delta > 0 ? 'text-emerald-400' : t.delta < 0 ? 'text-rose-400' : 'text-zinc-500'}">${t.delta > 0 ? '+' : ''}${t.delta}</td>
           <td class="py-3 px-4 text-center text-xs text-amber-400 num">${t.npdsUsed || 0} / ${MAX_NPDS_PER_GAME}</td>
         </tr>
-      `).join("");
+      `;
+      }).join("");
+
+      renderFacultyTrendChart(teams);
+    }
+
+    let facultyTrendChartInstance = null;
+    let activeFacultyTrendTab = "share";
+
+    const BRAND_COLORS = {
+      TEAM1:  "#10b981", // emerald
+      TEAM2:  "#f59e0b", // amber
+      TEAM3:  "#3b82f6", // blue
+      TEAM4:  "#a855f7", // purple
+      TEAM5:  "#ec4899", // pink
+      TEAM6:  "#ef4444", // red
+      TEAM7:  "#14b8a6", // teal
+      TEAM8:  "#eab308", // yellow
+      TEAM9:  "#6366f1", // indigo
+      TEAM10: "#f97316"  // orange
+    };
+
+    function switchFacultyTrendTab(tab) {
+      activeFacultyTrendTab = tab;
+      const btnShare = document.getElementById("tabShareTrend");
+      const btnIndex = document.getElementById("tabIndexTrend");
+      if (tab === "share") {
+        btnShare.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 text-white transition";
+        btnIndex.className = "px-3 py-1.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white transition";
+      } else {
+        btnIndex.className = "px-3 py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white transition";
+        btnShare.className = "px-3 py-1.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white transition";
+      }
+      if (gameState) {
+        renderFacultyTrendChart(Object.values(gameState.teams || {}));
+      }
+    }
+
+    function renderFacultyTrendChart(teams) {
+      const canvas = document.getElementById("facultyTrendChart");
+      if (!canvas || typeof Chart === "undefined") return;
+
+      const maxCompleted = teams.reduce((m, t) => Math.max(m, Array.isArray(t.history) ? t.history.length : 0), 0);
+      const labels = ["Start"];
+      for (let r = 1; r <= maxCompleted; r++) labels.push(`R${r}`);
+
+      const datasets = teams.map(t => {
+        const defTeam = DEFAULT_TEAMS.find(x => x.id === t.id) || { share: t.share };
+        const hist = Array.isArray(t.history) ? t.history : [];
+        const data = activeFacultyTrendTab === "share"
+          ? [defTeam.share, ...hist.map(h => Number(h.share))]
+          : [500, ...hist.map(h => Number(h.index))];
+        const color = BRAND_COLORS[t.id] || "#94a3b8";
+        return {
+          label: t.brand,
+          data,
+          borderColor: color,
+          backgroundColor: color,
+          borderWidth: 2,
+          pointRadius: maxCompleted <= 1 ? 4 : 3,
+          pointHoverRadius: 6,
+          tension: 0.25,
+          fill: false
+        };
+      });
+
+      if (facultyTrendChartInstance) {
+        facultyTrendChartInstance.data.labels = labels;
+        facultyTrendChartInstance.data.datasets = datasets;
+        facultyTrendChartInstance.options.scales.y.title.text = activeFacultyTrendTab === "share" ? "Market Share (%)" : "Combined Index";
+        facultyTrendChartInstance.options.scales.y.ticks.callback = val => activeFacultyTrendTab === "share" ? `${val}%` : val;
+        facultyTrendChartInstance.update();
+        return;
+      }
+
+      facultyTrendChartInstance = new Chart(canvas, {
+        type: "line",
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: { color: "#d4d4d8", font: { size: 11 }, boxWidth: 12, padding: 12 }
+            },
+            tooltip: {
+              backgroundColor: "#0d0f14",
+              titleColor: "#ffffff",
+              bodyColor: "#e4e4e7",
+              borderColor: "#262c3b",
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: "#a1a1aa", font: { size: 11 } },
+              grid: { color: "rgba(39, 39, 42, 0.5)" }
+            },
+            y: {
+              ticks: {
+                color: "#a1a1aa",
+                font: { size: 11 },
+                callback: val => activeFacultyTrendTab === "share" ? `${val}%` : val
+              },
+              title: {
+                display: true,
+                text: activeFacultyTrendTab === "share" ? "Market Share (%)" : "Combined Index",
+                color: "#a1a1aa",
+                font: { size: 11 }
+              },
+              grid: { color: "rgba(39, 39, 42, 0.5)" }
+            }
+          }
+        }
+      });
     }
 
     function renderStudent() {
