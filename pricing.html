@@ -484,12 +484,12 @@
               <p class="text-[10px] text-zinc-400 leading-snug">Clean baseline (₹20/₹25). Zero margin hit, builds quiet long-term trust.</p>
             </div>
 
-            <div class="strategy-card p-3" data-card="charm" onclick="selectFramingCard('charm')">
+            <div class="strategy-card p-3" data-card="trade" onclick="selectFramingCard('trade')">
               <div class="flex justify-between items-center mb-1">
-                <span class="text-xs font-bold text-white">Charm Pricing</span>
+                <span class="text-xs font-bold text-white">Trade Scheme (10+1)</span>
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">10 AP</span>
               </div>
-              <p class="text-[10px] text-zinc-400 leading-snug">₹19 / ₹24 impulse nudge. Slight margin dip, noticeable lift with price-sensitive buyers.</p>
+              <p class="text-[10px] text-zinc-400 leading-snug">B2B kirana push. Protects MRP, trims ₹0.80/pack margin for steady shelf push.</p>
             </div>
 
             <div class="strategy-card p-3" data-card="value" onclick="selectFramingCard('value')">
@@ -599,7 +599,7 @@
     const MAX_WTP_PER_GAME = 2;
     const WTP_AP_COST = 40;
 
-    const CARD_AP = { standard: 0, charm: 10, value: 20, flash: 15 };
+    const CARD_AP = { standard: 0, trade: 10, value: 20, flash: 15 };
     const TEASER_AP = { none: 0, combo: 20, premium: 30 };
 
     let db = null;
@@ -952,8 +952,9 @@
 
       const macro = MACRO_EVENTS[gameState?.round || 1] || { cogsShock: 0 };
       const flashCogs = dec.framing === "flash" ? 1.2 : 0;
+      const tradeSchemeCost = dec.framing === "trade" ? 0.8 : 0;
       const cogsBase = 11.0 + macro.cogsShock;
-      const cogs = Math.max(5, cogsBase * (1 - dec.shrink * 0.007)) + flashCogs;
+      const cogs = Math.max(5, cogsBase * (1 - dec.shrink * 0.007)) + flashCogs + tradeSchemeCost;
       const tradeRs = dec.mrp * (dec.trade / 100);
       const pocketPrice = dec.mrp - tradeRs;
       const margin = pocketPrice - cogs;
@@ -1114,7 +1115,8 @@
         const d = t.lastDecision || { mrp: 20, trade: 20, shrink: 0, framing: "standard", teaser: "none", requestWtp: false, apUsed: 10 };
 
         const flashCogs = d.framing === "flash" ? 1.2 : 0;
-        const cogs = Math.max(5, (11.0 + macro.cogsShock) * (1 - d.shrink * 0.007)) + flashCogs;
+        const tradeSchemeCost = d.framing === "trade" ? 0.8 : 0;
+        const cogs = Math.max(5, (11.0 + macro.cogsShock) * (1 - d.shrink * 0.007)) + flashCogs + tradeSchemeCost;
         const pocketPrice = d.mrp * (1 - d.trade / 100);
         const unitMargin = pocketPrice - cogs;
 
@@ -1136,7 +1138,7 @@
         const isMass = (t.segment || "").includes("Mass");
         const elasticity = isUrban ? 0.85 : isMass ? 1.35 : 1.05;
 
-        const charmBoost = d.framing === "charm" ? 0.6 : 0;
+        const tradeSchemeBoost = d.framing === "trade" ? (isMass ? 0.75 : 0.45) : 0;
         const valueBoost = d.framing === "value" ? (isUrban ? 1.0 : 0.55) : 0;
         const flashBoost = d.framing === "flash" ? 1.4 : 0;
         const hangoverPenalty = t.flashHangover ? -0.9 : 0;
@@ -1148,7 +1150,7 @@
         // Center price attractiveness around MRP ₹20 so baseline ₹20 is fair across all elasticities
         const effectiveMrp = d.mrp * (d.framing === "value" ? 0.93 : 1.0);
         const priceAttract = Math.max(0.4, 1.0 + ((20 - effectiveMrp) / 10) * elasticity);
-        const demandScore = priceAttract * 3.5 + tradePush + charmBoost + valueBoost + flashBoost + hangoverPenalty + auditPenalty + teaserLift + festiveLift + (equityScore * 0.04);
+        const demandScore = priceAttract * 3.5 + tradePush + tradeSchemeBoost + valueBoost + flashBoost + hangoverPenalty + auditPenalty + teaserLift + festiveLift + (equityScore * 0.04);
         totalDemandScore += demandScore;
 
         calc[tid] = {
@@ -1198,7 +1200,7 @@
           const hintSeg = isUrban
             ? "Urban Gen-Z has LOW price sensitivity (high WTP)—use Value Halo & Premium Packs to defend margins."
             : isMass
-              ? "Mass Value shoppers are VERY price-sensitive—Charm Pricing (₹19) and Value Combos outperform hikes."
+              ? "Mass Value shoppers are VERY price-sensitive—Trade Schemes (10+1) and Value Combos outperform hikes."
               : "Mainstream Family buyers value fairness—moderate MRP with clean packaging protects both Share & Margin.";
           t.consultantBrief = `Round ${next.round} Advisory — ${hintSeg} Last margin: ₹${c.unitMargin.toFixed(2)}/pack.${nextMacro ? ` Heads-up for Round ${next.round + 1}: "${nextMacro.text}"` : ""}`;
         }
