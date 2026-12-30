@@ -392,9 +392,9 @@
             <div id="diagWtpUsed" class="text-base font-bold text-violet-300 num">0 / 2</div>
           </div>
         </div>
-        <div id="consultantBriefBox" class="hidden mt-3 p-3.5 rounded-lg bg-violet-500/10 border border-violet-500/35 text-xs text-violet-100 leading-relaxed">
-          <div class="font-bold uppercase tracking-wider text-[10px] text-violet-300 mb-1">Latest Marketing Consultant Brief (Private)</div>
-          <div id="consultantBriefText"></div>
+        <div id="consultantBriefBox" class="hidden mt-3 p-3.5 rounded-lg bg-violet-500/10 border border-violet-500/35 text-xs text-violet-100 leading-relaxed space-y-2.5">
+          <div class="font-bold uppercase tracking-wider text-[10px] text-violet-300">Saved Marketing Consultant Briefs (Private)</div>
+          <div id="consultantBriefList" class="space-y-2"></div>
         </div>
       </div>
 
@@ -764,7 +764,7 @@
         teams[t.id] = {
           id: t.id, brand: t.brand, plc: t.plc, segment: t.segment, fit: t.fit, intro: t.intro,
           share: t.share, lastMrp: 20, lastMargin: 5.0, index: 500, delta: 0,
-          teasersUsed: 0, wtpUsed: 0, pendingTeaser: null, flashHangover: false, consultantBrief: null,
+          teasersUsed: 0, wtpUsed: 0, pendingTeaser: null, flashHangover: false, consultantBrief: null, consultantBriefs: [],
           shareScore: 50, profitScore: 50, equityScore: 65,
           marketHint: "Round 1 baseline — set your first price decisions below.",
           submitted: false,
@@ -1203,7 +1203,12 @@
             : isMass
               ? "Mass Value shoppers are VERY price-sensitive—Trade Schemes (10+1) and Value Combos outperform hikes."
               : "Mainstream Family buyers value fairness—moderate MRP with clean packaging protects both Share & Margin.";
-          t.consultantBrief = `Round ${next.round} Advisory — ${hintSeg} Last margin: ₹${c.unitMargin.toFixed(2)}/pack.${nextMacro ? ` Heads-up for Round ${next.round + 1}: "${nextMacro.text}"` : ""}`;
+          const newBriefText = `Round ${next.round} Advisory — ${hintSeg} Last margin: ₹${c.unitMargin.toFixed(2)}/pack.${nextMacro ? ` Heads-up for Round ${next.round + 1}: "${nextMacro.text}"` : ""}`;
+          if (!Array.isArray(t.consultantBriefs)) {
+            t.consultantBriefs = t.consultantBrief ? [{ round: 0, text: t.consultantBrief }] : [];
+          }
+          t.consultantBriefs.push({ round: next.round, text: newBriefText });
+          t.consultantBrief = newBriefText;
         }
 
         t.lastMrp = c.d.mrp;
@@ -1538,9 +1543,20 @@
       document.getElementById("stMarketHint").textContent = t.marketHint || "";
 
       const briefBox = document.getElementById("consultantBriefBox");
-      if (t.consultantBrief) {
+      const briefList = document.getElementById("consultantBriefList");
+      const briefs = Array.isArray(t.consultantBriefs) && t.consultantBriefs.length
+        ? t.consultantBriefs
+        : (t.consultantBrief ? [{ round: null, text: t.consultantBrief }] : []);
+      if (briefs.length) {
         briefBox.classList.remove("hidden");
-        document.getElementById("consultantBriefText").textContent = t.consultantBrief;
+        briefList.innerHTML = briefs.map((b, idx) => `
+          <div class="p-2.5 rounded-md bg-black/25 border border-violet-500/25">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-violet-300 mb-0.5">
+              ${b.round ? `Advisory #${idx + 1} (Saved from Round ${b.round})` : `Advisory #${idx + 1} (Saved)`}
+            </div>
+            <div>${b.text}</div>
+          </div>
+        `).join("");
       } else {
         briefBox.classList.add("hidden");
       }
