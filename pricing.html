@@ -153,6 +153,29 @@
 
     <!-- 2. FACULTY MONITOR VIEW (PROJECTED) -->
     <section id="facultyView" class="hidden space-y-6">
+      <!-- GOAL OF THE GAME (PROJECTOR BANNER) -->
+      <div class="card p-4 md:p-5 border border-emerald-500/40 bg-gradient-to-r from-emerald-950/35 via-[#0d0f14] to-indigo-950/35">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="text-[11px] uppercase tracking-widest font-bold text-emerald-400 mb-1">🎯 Goal of the Game — Win After Round 6</div>
+            <p class="text-sm md:text-base font-semibold text-white">Finish with the highest <span class="text-emerald-400">Combined Index</span> by balancing profit, share, and customer trust — don't just buy share with cheap prices.</p>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5 shrink-0 text-center">
+            <div class="px-3.5 py-2 rounded-lg bg-[#07080c] border border-amber-500/35">
+              <div class="text-base font-black text-amber-400 num">45%</div>
+              <div class="text-[10px] uppercase tracking-wider text-zinc-300 font-semibold">Pocket Profit</div>
+            </div>
+            <div class="px-3.5 py-2 rounded-lg bg-[#07080c] border border-emerald-500/35">
+              <div class="text-base font-black text-emerald-400 num">30%</div>
+              <div class="text-[10px] uppercase tracking-wider text-zinc-300 font-semibold">Market Share</div>
+            </div>
+            <div class="px-3.5 py-2 rounded-lg bg-[#07080c] border border-indigo-500/35">
+              <div class="text-base font-black text-indigo-400 num">25%</div>
+              <div class="text-[10px] uppercase tracking-wider text-zinc-300 font-semibold">Fairness &amp; Trust</div>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="card p-5 lg:col-span-2 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -271,6 +294,29 @@
 
     <!-- 3. STUDENT PORTAL VIEW -->
     <section id="studentView" class="hidden space-y-6">
+      <!-- GOAL OF THE GAME (TEAM BANNER) -->
+      <div class="card p-4 border border-emerald-500/35 bg-gradient-to-r from-emerald-950/30 via-[#0d0f14] to-indigo-950/30">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div class="text-[10px] uppercase tracking-widest font-bold text-emerald-400 mb-0.5">🎯 How to Win — Goal of the Game</div>
+            <p class="text-xs md:text-sm text-zinc-200 leading-snug">Build the highest <strong class="text-white">Combined Index</strong> by the end of <strong class="text-white">Round 6</strong>. Each round updates your Index 50/50 with your previous score and this round's mix:</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 text-center">
+            <div class="px-2.5 py-1.5 rounded-lg bg-[#07080c] border border-amber-500/30">
+              <div class="text-sm font-black text-amber-400 num">45%</div>
+              <div class="text-[9px] uppercase text-zinc-300">Profit</div>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-[#07080c] border border-emerald-500/30">
+              <div class="text-sm font-black text-emerald-400 num">30%</div>
+              <div class="text-[9px] uppercase text-zinc-300">Share</div>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-[#07080c] border border-indigo-500/30">
+              <div class="text-sm font-black text-indigo-400 num">25%</div>
+              <div class="text-[9px] uppercase text-zinc-300">Fairness</div>
+            </div>
+          </div>
+        </div>
+      </div>
       <!-- BRAND DNA & AUDIENCE HEADER -->
       <div class="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-l-4 border-l-emerald-500">
         <div class="max-w-3xl space-y-1.5">
@@ -1089,7 +1135,9 @@
         const tradePush = (d.trade - 18) * (isMass ? 0.14 : 0.08);
         const festiveLift = next.round === 4 ? (equityScore * 0.02) : 0;
 
-        const priceAttract = Math.max(0.4, (32 - d.mrp * (d.framing === "value" ? 0.93 : 1.0)) / 12) * elasticity;
+        // Center price attractiveness around MRP ₹20 so baseline ₹20 is fair across all elasticities
+        const effectiveMrp = d.mrp * (d.framing === "value" ? 0.93 : 1.0);
+        const priceAttract = Math.max(0.4, 1.0 + ((20 - effectiveMrp) / 10) * elasticity);
         const demandScore = priceAttract * 3.5 + tradePush + charmBoost + valueBoost + flashBoost + hangoverPenalty + auditPenalty + teaserLift + festiveLift + (equityScore * 0.04);
         totalDemandScore += demandScore;
 
@@ -1106,7 +1154,8 @@
       teamIds.forEach(tid => {
         const t = next.teams[tid];
         const c = calc[tid];
-        const mult = Math.max(0.75, Math.min(1.25, 1 + 0.08 * (c.demandScore - avgDemand)));
+        // Dampened share shift (max ±8% per round instead of ±25%) so market leaders don't swing wildly
+        const mult = Math.max(0.92, Math.min(1.08, 1 + 0.025 * (c.demandScore - avgDemand)));
         const adj = Math.max(1.0, t.share * mult);
         rawShares[tid] = adj;
         sumRaw += adj;
