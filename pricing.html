@@ -332,12 +332,12 @@
             <div id="diagEquityScore" class="text-base font-bold text-white num">65.0 / 100</div>
           </div>
           <div class="bg-[#07080c] border border-zinc-800 rounded-lg p-3">
-            <div class="text-zinc-400 mb-1">WTP Briefs Used</div>
+            <div class="text-zinc-400 mb-1">Consultant Used</div>
             <div id="diagWtpUsed" class="text-base font-bold text-violet-300 num">0 / 2</div>
           </div>
         </div>
         <div id="consultantBriefBox" class="hidden mt-3 p-3.5 rounded-lg bg-violet-500/10 border border-violet-500/35 text-xs text-violet-100 leading-relaxed">
-          <div class="font-bold uppercase tracking-wider text-[10px] text-violet-300 mb-1">Private WTP &amp; Elasticity Readout</div>
+          <div class="font-bold uppercase tracking-wider text-[10px] text-violet-300 mb-1">Latest Marketing Consultant Brief (Private)</div>
           <div id="consultantBriefText"></div>
         </div>
       </div>
@@ -380,7 +380,7 @@
         <!-- 1. CORE PRICING & FAIRNESS -->
         <div class="card p-5 space-y-5">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">1. Core Price, Trade Discount &amp; Fairness</h3>
+            <h3 class="text-sm font-bold text-white">1. Price, Trade Margin &amp; Pack Weight</h3>
             <span id="lblPriceApCost" class="text-[11px] font-semibold text-amber-400 num">10 AP (Menu &amp; Trade Friction)</span>
           </div>
 
@@ -412,11 +412,11 @@
           </div>
         </div>
 
-        <!-- 2. CLICKABLE BEHAVIORAL STRATEGY CARDS -->
+        <!-- 2. PRICE POSITIONING & PACK LAUNCH -->
         <div class="card p-5 space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">2. Behavioral Framing Strategy Card</h3>
-            <span class="text-[11px] text-indigo-300">Pick 1 Card</span>
+            <h3 class="text-sm font-bold text-white">2. Price Presentation &amp; Offer</h3>
+            <span class="text-[11px] text-indigo-300">Select 1 Option</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -457,7 +457,7 @@
 
           <div class="pt-2 border-t border-zinc-800 space-y-2.5">
             <div class="flex items-center justify-between text-xs">
-              <label class="text-zinc-300 font-medium">Pack Tier Teaser (1-Round Lag • Max 2)</label>
+              <label class="text-zinc-300 font-medium">New Pack Launch (1-Round Lag • Max 2)</label>
               <span id="lblTeaserStatus" class="text-[10px] text-amber-400">0 / 2 used</span>
             </div>
             <select id="inpTeaser" onchange="updateLiveCalculations()"
@@ -470,18 +470,18 @@
         </div>
       </div>
 
-      <!-- 3. PAID WTP & ELASTICITY BRIEF (40 AP TENSION) -->
+      <!-- 3. HIRE MARKETING CONSULTANT (40 AP • MAX 2 PER GAME) -->
       <div class="card p-5 border border-violet-500/35 bg-violet-950/10">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h3 class="text-sm font-bold text-white">3. Commission WTP &amp; Elasticity Research</h3>
+          <h3 class="text-sm font-bold text-white">3. Hire Marketing Consultant</h3>
           <span id="lblWtpStatus" class="text-[11px] text-violet-300 font-semibold">0 / 2 used • 40 AP</span>
         </div>
         <label class="flex items-start gap-3 cursor-pointer">
           <input id="inpWtpResearch" type="checkbox" onchange="updateLiveCalculations()"
             class="mt-0.5 h-4 w-4 accent-violet-500 rounded cursor-pointer" />
           <div class="text-xs text-zinc-300 leading-relaxed">
-            <span class="font-semibold text-white">Spend 40 AP to unlock your Private WTP &amp; Elasticity Brief</span><br />
-            <span class="text-zinc-400">Hard trade-off: leaves only 60 AP for pricing moves, framing cards, and pack teasers—but reveals exact segment sensitivity and a heads-up on next round's shock.</span>
+            <span class="font-semibold text-white">Book a Senior FMCG Marketing Consultant this round (+40 AP)</span><br />
+            <span class="text-zinc-400">Leaves 60 AP for pricing moves, offers, and pack launches. Unlocks a tailored private <strong class="text-violet-300">Consultant Brief</strong> after scoring—advising on your pricing, unit margins, customer sensitivity, and the upcoming market event. Resets each round.</span>
           </div>
         </label>
       </div>
@@ -500,7 +500,7 @@
             <thead class="bg-[#090b0f] text-[10px] uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
               <tr>
                 <th class="py-2.5 px-4">Round</th>
-                <th class="py-2.5 px-4">Decision (MRP • Trade • Shrink • Card)</th>
+                <th class="py-2.5 px-4">Decision (MRP • Trade • Shrink • Offer)</th>
                 <th class="py-2.5 px-4 text-right">AP Used</th>
                 <th class="py-2.5 px-4 text-right">Margin / Pack</th>
                 <th class="py-2.5 px-4 text-right">Market Share</th>
@@ -610,7 +610,7 @@
     ];
 
     const MACRO_EVENTS = {
-      1: { text: "Baseline market! Feel the 100 AP trade-off between MRP, Trade Margin, Pack Weight, and Strategy Cards.", cogsShock: 0 },
+      1: { text: "Baseline market! Feel the 100 AP trade-off between MRP, Trade Margin, Pack Weight, and Price Presentation.", cogsShock: 0 },
       2: { text: "VIRAL REEL: Gen-Z mocks 'half-empty packs'! Any brand over 6% shrinkflation takes an immediate trust hit.", cogsShock: 0 },
       3: { text: "EDIBLE OIL SPIKE (+₹2.00 COGS)! Absorb it and bleed, hike MRP and lose Kiranas, or quietly cut weight?", cogsShock: 2.0 },
       4: { text: "FESTIVE DEMAND PEAK! Shoppers trade up—brands with high Fairness & Value Halo capture massive profit!", cogsShock: 0.6 },
@@ -927,7 +927,7 @@
       const dec = readStudentForm();
       const apUsed = calcTotalAp(dec);
       if (apUsed > 100) {
-        alert("Over 100 AP budget! Remove a card, pack teaser, or WTP brief.");
+        alert("Over 100 AP budget! Remove an option, pack launch, or the Marketing Consultant.");
         return;
       }
       dec.apUsed = apUsed;
@@ -992,7 +992,7 @@
     }
 
     // =========================================================================
-    // FACULTY ACTIONS & SCORING ENGINE (ALL 5 UPGRADES)
+    // FACULTY ACTIONS & SCORING ENGINE
     // =========================================================================
     function facultyAction(action) {
       if (!gameState || !gameRef) return;
@@ -1045,7 +1045,6 @@
       let totalDemandScore = 0;
       const calc = {};
 
-      // Find lowest trade margin for Round 5 Secret Retailer Audit
       let minTrade = 100;
       teamIds.forEach(tid => {
         const tm = next.teams[tid].lastDecision?.trade ?? 20;
@@ -1063,7 +1062,6 @@
         const pocketPrice = d.mrp * (1 - d.trade / 100);
         const unitMargin = pocketPrice - cogs;
 
-        // Round 2 Viral Reel penalizes >6% shrinkflation sharply
         const viralHit = (next.round === 2 && d.shrink > 6) ? (d.shrink - 6) * 2.0 : 0;
         const shrinkPenalty = d.shrink * 1.1 + viralHit;
         const fairPriceBonus = d.mrp <= 21 ? 3 : d.mrp >= 26 ? -4 : 0;
@@ -1143,7 +1141,7 @@
             : isMass
               ? "Mass Value shoppers are VERY price-sensitive—Charm Pricing (₹19) and Value Combos outperform hikes."
               : "Mainstream Family buyers value fairness—moderate MRP with clean packaging protects both Share & Margin.";
-          t.consultantBrief = `Round ${next.round} WTP Brief: ${hintSeg} Last margin: ₹${c.unitMargin.toFixed(2)}/pack.${nextMacro ? ` Heads-up R${next.round + 1}: "${nextMacro.text}"` : ""}`;
+          t.consultantBrief = `Round ${next.round} Advisory — ${hintSeg} Last margin: ₹${c.unitMargin.toFixed(2)}/pack.${nextMacro ? ` Heads-up for Round ${next.round + 1}: "${nextMacro.text}"` : ""}`;
         }
 
         t.lastMrp = c.d.mrp;
