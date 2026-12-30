@@ -1318,6 +1318,62 @@
       }
 
       if (activeFacultyTab === "quadrant") {
+        const avgShare = teams.reduce((s, t) => s + Number(t.share), 0) / (teams.length || 1);
+        const avgMargin = teams.reduce((s, t) => s + Number(t.lastMargin), 0) / (teams.length || 1);
+
+        const quadrantCrosshairPlugin = {
+          id: "quadrantCrosshair",
+          beforeDatasetsDraw(chart) {
+            const { ctx, chartArea: { left, right, top, bottom }, scales: { x, y } } = chart;
+            if (!x || !y) return;
+            const cx = Math.max(left, Math.min(right, x.getPixelForValue(avgShare)));
+            const cy = Math.max(top, Math.min(bottom, y.getPixelForValue(avgMargin)));
+
+            ctx.save();
+            // Subtle dashed crosshair lines at market averages
+            ctx.strokeStyle = "rgba(161, 161, 170, 0.55)";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 6]);
+
+            ctx.beginPath();
+            ctx.moveTo(cx, top);
+            ctx.lineTo(cx, bottom);
+            ctx.moveTo(left, cy);
+            ctx.lineTo(right, cy);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.font = "600 10px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+            ctx.textBaseline = "top";
+
+            // Corner quadrant labels
+            ctx.textAlign = "left";
+            ctx.fillStyle = "rgba(165, 180, 252, 0.75)";
+            ctx.fillText("↖ NICHE PREMIUM", left + 8, top + 8);
+
+            ctx.textAlign = "right";
+            ctx.fillStyle = "rgba(110, 231, 183, 0.8)";
+            ctx.fillText("↗ VALUE WINNERS", right - 8, top + 8);
+
+            ctx.textBaseline = "bottom";
+            ctx.textAlign = "left";
+            ctx.fillStyle = "rgba(161, 161, 170, 0.75)";
+            ctx.fillText("↙ SQUEEZED", left + 8, bottom - 8);
+
+            ctx.textAlign = "right";
+            ctx.fillStyle = "rgba(253, 164, 175, 0.8)";
+            ctx.fillText("↘ BUYING SHARE / BLEEDING", right - 8, bottom - 8);
+
+            // Average axis badges
+            ctx.textBaseline = "top";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "rgba(245, 158, 11, 0.9)";
+            ctx.fillText(`Avg ${avgShare.toFixed(1)}%`, cx, bottom - 18);
+
+            ctx.restore();
+          }
+        };
+
         const datasets = teams.map(t => ({
           label: t.brand,
           data: [{ x: Number(t.share), y: Number(t.lastMargin), r: Math.max(8, Math.min(20, Number(t.index) / 38)) }],
@@ -1328,6 +1384,7 @@
         facultyChartInstance = new Chart(canvas, {
           type: "bubble",
           data: { datasets },
+          plugins: [quadrantCrosshairPlugin],
           options: {
             responsive: true, maintainAspectRatio: false,
             plugins: {
