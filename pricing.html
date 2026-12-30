@@ -38,6 +38,22 @@
       100% { opacity: 1; transform: scale(1) translateY(0); }
     }
     .news-pop { animation: newsPop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .strategy-card {
+      background: #07080c;
+      border: 1.5px solid #262c3b;
+      border-radius: 12px;
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .strategy-card:hover {
+      border-color: #4f46e5;
+      background: #0f111a;
+    }
+    .strategy-card.selected {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.12);
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35);
+    }
   </style>
 </head>
 <body class="min-h-screen">
@@ -158,10 +174,25 @@
 
         <div class="card p-5 flex flex-col justify-between">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] uppercase tracking-wider text-zinc-400">Active Pricing Scenario</span>
+            <span class="text-[11px] uppercase tracking-wider text-zinc-400">Active Pricing Dilemma</span>
             <button onclick="facultyAction('resetGame')" class="text-[10px] text-rose-400 hover:underline">Reset Entire Game</button>
           </div>
           <div id="facMacroPreview" class="text-xs text-zinc-200 leading-relaxed">Normal baseline. Feel the trade-off between List Price, Trade Margin, Pack Size, and Market Share.</div>
+        </div>
+      </div>
+
+      <!-- LIVE COMPETITOR PRICE LADDER (FACULTY) -->
+      <div class="card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-xs uppercase tracking-wider font-bold text-amber-400">Live Shelf Price Ladder (₹10 – ₹30)</h3>
+            <p class="text-[11px] text-zinc-400">Instant view of who is undercutting vs. holding premium MRP (updates after each scored round).</p>
+          </div>
+          <div class="text-xs font-semibold text-zinc-300">Market Avg MRP: <span id="facAvgMrp" class="text-amber-300 num">₹20.00</span></div>
+        </div>
+        <div class="relative h-16 bg-[#07080c] border border-zinc-800 rounded-xl px-4 flex items-center" id="facPriceLadder"></div>
+        <div class="flex justify-between text-[10px] text-zinc-500 mt-1.5 px-1 num">
+          <span>₹10 (Value Floor)</span><span>₹15</span><span>₹20 (Baseline)</span><span>₹25</span><span>₹30 (Premium Ceiling)</span>
         </div>
       </div>
 
@@ -187,6 +218,7 @@
               <tr>
                 <th class="py-3 px-4">Rank</th>
                 <th class="py-3 px-4">Team &amp; Brand</th>
+                <th class="py-3 px-4 text-right">Last MRP</th>
                 <th class="py-3 px-4 text-right">Market Share</th>
                 <th class="py-3 px-4 text-right">Avg. Margin / Pack</th>
                 <th class="py-3 px-4 text-right">Fairness / Trust</th>
@@ -199,16 +231,20 @@
         </div>
       </div>
 
-      <!-- LIVE ROUND-BY-ROUND TRAJECTORY CHART (FACULTY) -->
+      <!-- LIVE FACULTY VISUALS: QUADRANT BUBBLE + TREND LINES -->
       <div class="card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 class="text-sm font-bold text-white">Round-by-Round Trajectory</h3>
-            <p class="text-xs text-zinc-400">Compare Market Share, Combined Pricing Index, and Unit Margin across all 10 brands.</p>
+            <h3 class="text-sm font-bold text-white">Strategic Pricing Analytics</h3>
+            <p id="facChartSubtitle" class="text-xs text-zinc-400">Instant debrief: spot Value Winners vs. brands buying share at thin/negative margins.</p>
           </div>
-          <div class="flex items-center gap-1.5 bg-[#07080c] p-1 rounded-lg border border-zinc-800">
+          <div class="flex flex-wrap items-center gap-1.5 bg-[#07080c] p-1 rounded-lg border border-zinc-800">
+            <button id="tabQuadrant" onclick="switchFacultyTrendTab('quadrant')"
+              class="px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-600 text-white transition">
+              Profit vs. Share Quadrant
+            </button>
             <button id="tabShareTrend" onclick="switchFacultyTrendTab('share')"
-              class="px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 text-white transition">
+              class="px-3 py-1.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white transition">
               Market Share %
             </button>
             <button id="tabMarginTrend" onclick="switchFacultyTrendTab('margin')"
@@ -220,6 +256,12 @@
               Combined Index
             </button>
           </div>
+        </div>
+        <div id="quadrantLegend" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
+          <div class="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-semibold">↗ Value Winners (High Share, High Margin)</div>
+          <div class="px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 font-semibold">↘ Buying Share / Bleeding (High Share, Low Margin)</div>
+          <div class="px-3 py-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-semibold">↖ Niche Premium (Low Share, High Margin)</div>
+          <div class="px-3 py-1.5 rounded-lg bg-zinc-800/70 border border-zinc-700 text-zinc-300 font-semibold">↙ Squeezed (Low Share, Low Margin)</div>
         </div>
         <div class="relative w-full h-80 md:h-96">
           <canvas id="facultyTrendChart"></canvas>
@@ -241,20 +283,33 @@
           <p id="stBrandIntro" class="text-xs text-zinc-300 leading-relaxed"></p>
         </div>
 
-        <div class="grid grid-cols-3 gap-3 shrink-0">
-          <div class="card-elevated px-4 py-3 text-center">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Pricing Index</div>
-            <div id="stIndex" class="text-xl font-bold text-white num">500</div>
+        <div class="grid grid-cols-4 gap-2.5 shrink-0">
+          <div class="card-elevated px-3.5 py-2.5 text-center">
+            <div class="text-[9px] uppercase tracking-wider text-zinc-400">Index</div>
+            <div id="stIndex" class="text-lg font-bold text-white num">500</div>
           </div>
-          <div class="card-elevated px-4 py-3 text-center">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Share %</div>
-            <div id="stShare" class="text-xl font-bold text-emerald-400 num">15.0%</div>
+          <div class="card-elevated px-3.5 py-2.5 text-center">
+            <div class="text-[9px] uppercase tracking-wider text-zinc-400">Share</div>
+            <div id="stShare" class="text-lg font-bold text-emerald-400 num">15.0%</div>
           </div>
-          <div class="card-elevated px-4 py-3 text-center">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Avg. Margin</div>
-            <div id="stLastMargin" class="text-xl font-bold text-amber-400 num">₹5.00</div>
+          <div class="card-elevated px-3.5 py-2.5 text-center">
+            <div class="text-[9px] uppercase tracking-wider text-zinc-400">Margin</div>
+            <div id="stLastMargin" class="text-lg font-bold text-amber-400 num">₹5.00</div>
+          </div>
+          <div class="card-elevated px-3.5 py-2.5 text-center border-amber-500/40">
+            <div class="text-[9px] uppercase tracking-wider text-amber-300">AP Left</div>
+            <div id="stApLeft" class="text-lg font-bold text-amber-400 num">100</div>
           </div>
         </div>
+      </div>
+
+      <!-- STUDENT MARKET PRICE LADDER -->
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="text-[11px] uppercase tracking-wider font-bold text-amber-400">Market Shelf Price Ladder (Where You Sit vs. Average)</div>
+          <div class="text-[11px] text-zinc-300">Market Avg MRP: <span id="stAvgMrp" class="font-bold text-amber-300 num">₹20.00</span> • Your Draft MRP: <span id="stDraftMrp" class="font-bold text-emerald-400 num">₹20</span></div>
+        </div>
+        <div class="relative h-10 bg-[#07080c] border border-zinc-800 rounded-lg" id="stPriceLadder"></div>
       </div>
 
       <!-- Private Diagnostic Panel -->
@@ -274,10 +329,10 @@
           </div>
           <div class="bg-[#07080c] border border-zinc-800 rounded-lg p-3">
             <div class="text-zinc-400 mb-1">Fairness &amp; Trust</div>
-            <div id="diagEquityScore" class="text-base font-bold text-white num">50.0 / 100</div>
+            <div id="diagEquityScore" class="text-base font-bold text-white num">65.0 / 100</div>
           </div>
           <div class="bg-[#07080c] border border-zinc-800 rounded-lg p-3">
-            <div class="text-zinc-400 mb-1">WTP Signal Used</div>
+            <div class="text-zinc-400 mb-1">WTP Briefs Used</div>
             <div id="diagWtpUsed" class="text-base font-bold text-violet-300 num">0 / 2</div>
           </div>
         </div>
@@ -294,7 +349,7 @@
             <h3 class="text-xs uppercase tracking-wider font-bold text-white">Live Price Waterfall (1 Standard Pack)</h3>
             <p class="text-[11px] text-zinc-400">List MRP − Retailer Margin = Pocket Price − Pack COGS = Unit Margin. Notice how small % discounts eat straight into profit.</p>
           </div>
-          <span id="ueShockBadge" class="hidden text-[11px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold">Commodity Inflation Active (+₹1.40 COGS)</span>
+          <span id="ueShockBadge" class="hidden text-[11px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold">Commodity Inflation Active (+₹2.00 COGS)</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
           <div class="bg-[#07080c] border border-zinc-800 rounded-lg p-3">
@@ -320,13 +375,13 @@
         </div>
       </div>
 
-      <!-- SIMPLIFIED PRICING DECISION COCKPIT -->
+      <!-- PRICING DECISION COCKPIT (WITH 100 AP BUDGET) -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <!-- 1. CORE PRICING & FAIRNESS -->
         <div class="card p-5 space-y-5">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-white">1. Core Price, Trade Discount &amp; Fairness</h3>
-            <span class="text-[11px] text-emerald-400">Profit Leverage</span>
+            <span id="lblPriceApCost" class="text-[11px] font-semibold text-amber-400 num">10 AP (Menu &amp; Trade Friction)</span>
           </div>
 
           <div>
@@ -335,7 +390,7 @@
               <span id="lblMrp" class="font-bold text-emerald-400 num">₹20</span>
             </div>
             <input id="inpMrp" type="range" min="10" max="30" step="1" value="20" class="w-full" oninput="updateLiveCalculations()" />
-            <p class="text-[10px] text-zinc-500 mt-0.5">Every +₹1 in MRP flows straight to profit if volume holds; test your brand's price sensitivity.</p>
+            <p class="text-[10px] text-zinc-500 mt-0.5">Big price swings cost extra AP (packaging &amp; retailer repricing friction).</p>
           </div>
 
           <div>
@@ -344,7 +399,7 @@
               <span id="lblTrade" class="font-bold text-zinc-200 num">20%</span>
             </div>
             <input id="inpTrade" type="range" min="12" max="28" step="1" value="20" class="w-full" oninput="updateLiveCalculations()" />
-            <p class="text-[10px] text-zinc-500 mt-0.5">Higher margin encourages shopkeepers to push your pack; lower margin protects your pocket price.</p>
+            <p class="text-[10px] text-zinc-500 mt-0.5">Watch out in Round 5: the brand with the lowest Trade Margin risks getting pushed to the back shelf!</p>
           </div>
 
           <div>
@@ -353,51 +408,82 @@
               <span id="lblShrink" class="font-bold text-amber-400 num">0% (100g)</span>
             </div>
             <input id="inpShrink" type="range" min="0" max="20" step="2" value="0" class="w-full" oninput="updateLiveCalculations()" />
-            <p class="text-[10px] text-zinc-500 mt-0.5">Cuts pack weight to save COGS while keeping the same ₹ price. Overuse triggers Fairness backlash.</p>
+            <p class="text-[10px] text-zinc-500 mt-0.5">Lowers COGS per pack while keeping the same ₹ price. Triggers Fairness backlash if caught.</p>
           </div>
         </div>
 
-        <!-- 2. BEHAVIORAL FLAVOR & TEASER PACK -->
-        <div class="card p-5 space-y-5">
+        <!-- 2. CLICKABLE BEHAVIORAL STRATEGY CARDS -->
+        <div class="card p-5 space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">2. Behavioral Framing &amp; Pack Teaser</h3>
-            <span class="text-[11px] text-indigo-300">Taste of Module 2–3</span>
+            <h3 class="text-sm font-bold text-white">2. Behavioral Framing Strategy Card</h3>
+            <span class="text-[11px] text-indigo-300">Pick 1 Card</span>
           </div>
 
-          <div>
-            <label class="block text-xs text-zinc-300 mb-1.5">Price Presentation / Framing Tactic</label>
-            <select id="inpFraming" onchange="updateLiveCalculations()"
-              class="w-full px-3 py-2.5 rounded-lg bg-[#07080c] border border-zinc-700 text-white text-xs focus:outline-none focus:border-indigo-500">
-              <option value="standard">Round Price (e.g., ₹20 / ₹25) — Clean baseline</option>
-              <option value="charm">Charm Pricing (e.g., ₹19 / ₹24) — Psychological -₹1 nudge</option>
-              <option value="value">Value Framing ("Extra Crunchy / High Protein") — Softens price sensitivity</option>
-            </select>
-            <p id="framingDescText" class="text-[10px] text-zinc-400 mt-1">Round pricing is clean and honest, with zero extra effect.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="strategy-card p-3 selected" data-card="standard" onclick="selectFramingCard('standard')">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-bold text-white">Round &amp; Honest</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">0 AP</span>
+              </div>
+              <p class="text-[10px] text-zinc-400 leading-snug">Clean baseline (₹20/₹25). Zero margin hit, builds quiet long-term trust.</p>
+            </div>
+
+            <div class="strategy-card p-3" data-card="charm" onclick="selectFramingCard('charm')">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-bold text-white">Charm Pricing</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">10 AP</span>
+              </div>
+              <p class="text-[10px] text-zinc-400 leading-snug">₹19 / ₹24 impulse nudge. Slight margin dip, noticeable lift with price-sensitive buyers.</p>
+            </div>
+
+            <div class="strategy-card p-3" data-card="value" onclick="selectFramingCard('value')">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-bold text-white">Value Halo</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">20 AP</span>
+              </div>
+              <p class="text-[10px] text-zinc-400 leading-snug">"Baked / High Protein" badge. Softens price sensitivity &amp; boosts fairness.</p>
+            </div>
+
+            <div class="strategy-card p-3" data-card="flash" onclick="selectFramingCard('flash')">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-bold text-amber-300">Flash "20% Extra!"</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">15 AP</span>
+              </div>
+              <p class="text-[10px] text-zinc-400 leading-snug">Big 1-round volume spike, costs +₹1.20 COGS, and creates a hangover next round!</p>
+            </div>
           </div>
 
-          <div>
-            <div class="flex justify-between text-xs mb-1.5">
-              <label class="text-zinc-300">Optional Pack Tier Teaser (Max 2 per game)</label>
+          <input type="hidden" id="inpFraming" value="standard" />
+
+          <div class="pt-2 border-t border-zinc-800 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <label class="text-zinc-300 font-medium">Pack Tier Teaser (1-Round Lag • Max 2)</label>
               <span id="lblTeaserStatus" class="text-[10px] text-amber-400">0 / 2 used</span>
             </div>
             <select id="inpTeaser" onchange="updateLiveCalculations()"
-              class="w-full px-3 py-2.5 rounded-lg bg-[#07080c] border border-zinc-700 text-white text-xs focus:outline-none focus:border-amber-500">
-              <option value="none">None — Single Standard Pack</option>
-              <option value="combo">Value Combo Pouch (₹20–₹30) — Appeals to Mass Value</option>
-              <option value="premium">Premium Health / Baked Pack (₹40) — Higher Margin Tier</option>
+              class="w-full px-3 py-2 rounded-lg bg-[#07080c] border border-zinc-700 text-white text-xs focus:outline-none focus:border-amber-500">
+              <option value="none">None — Single Standard Pack (0 AP)</option>
+              <option value="combo">Value Combo Pouch ₹20–₹30 (20 AP)</option>
+              <option value="premium">Premium Baked / Health Pack ₹40 (30 AP)</option>
             </select>
-            <p class="text-[10px] text-zinc-500 mt-1">A sneak peek at <em>tiering &amp; bundling</em>—takes 1 round to hit shelves and gives a lift when matched to your brand.</p>
           </div>
-
-          <label class="flex items-start gap-2.5 cursor-pointer p-3 rounded-lg bg-violet-950/20 border border-violet-500/30">
-            <input id="inpWtpResearch" type="checkbox" onchange="updateLiveCalculations()"
-              class="mt-0.5 h-4 w-4 accent-violet-500 rounded cursor-pointer" />
-            <div class="text-xs text-zinc-300 leading-snug">
-              <span class="font-semibold text-white">Request WTP &amp; Elasticity Brief</span> <span id="lblWtpStatus" class="text-[10px] text-violet-300 font-semibold">(0 / 2 used)</span><br />
-              <span class="text-[11px] text-zinc-400">Unlocks a private readout after scoring showing how sensitive your segment is to price &amp; fairness.</span>
-            </div>
-          </label>
         </div>
+      </div>
+
+      <!-- 3. PAID WTP & ELASTICITY BRIEF (40 AP TENSION) -->
+      <div class="card p-5 border border-violet-500/35 bg-violet-950/10">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-bold text-white">3. Commission WTP &amp; Elasticity Research</h3>
+          <span id="lblWtpStatus" class="text-[11px] text-violet-300 font-semibold">0 / 2 used • 40 AP</span>
+        </div>
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input id="inpWtpResearch" type="checkbox" onchange="updateLiveCalculations()"
+            class="mt-0.5 h-4 w-4 accent-violet-500 rounded cursor-pointer" />
+          <div class="text-xs text-zinc-300 leading-relaxed">
+            <span class="font-semibold text-white">Spend 40 AP to unlock your Private WTP &amp; Elasticity Brief</span><br />
+            <span class="text-zinc-400">Hard trade-off: leaves only 60 AP for pricing moves, framing cards, and pack teasers—but reveals exact segment sensitivity and a heads-up on next round's shock.</span>
+          </div>
+        </label>
       </div>
 
       <!-- PRIVATE ROUND-BY-ROUND HISTORY TABLE -->
@@ -414,7 +500,8 @@
             <thead class="bg-[#090b0f] text-[10px] uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
               <tr>
                 <th class="py-2.5 px-4">Round</th>
-                <th class="py-2.5 px-4">Price Decision (MRP • Trade • Shrink • Framing)</th>
+                <th class="py-2.5 px-4">Decision (MRP • Trade • Shrink • Card)</th>
+                <th class="py-2.5 px-4 text-right">AP Used</th>
                 <th class="py-2.5 px-4 text-right">Margin / Pack</th>
                 <th class="py-2.5 px-4 text-right">Market Share</th>
                 <th class="py-2.5 px-4 text-right">Index (Δ)</th>
@@ -422,7 +509,7 @@
             </thead>
             <tbody id="studentHistoryBody" class="divide-y divide-zinc-800/70">
               <tr>
-                <td colspan="5" class="py-4 px-4 text-center text-zinc-500">No completed rounds yet. Lock &amp; submit Round 1 to begin.</td>
+                <td colspan="6" class="py-4 px-4 text-center text-zinc-500">No completed rounds yet. Lock &amp; submit Round 1 to begin.</td>
               </tr>
             </tbody>
           </table>
@@ -433,7 +520,7 @@
       <div class="card p-5 flex flex-wrap items-center justify-between gap-4 border-emerald-500/30">
         <div>
           <div id="submitStatusText" class="text-sm font-semibold text-white">Ready to submit Round 1</div>
-          <div class="text-xs text-zinc-400">Review your Live Price Waterfall above before locking your decision.</div>
+          <div class="text-xs text-zinc-400">Total AP Used: <span id="lblApUsed" class="text-amber-400 font-bold num">0</span> / 100 AP</div>
         </div>
         <button id="submitBtn" onclick="submitStudentDecision()"
           class="px-6 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition disabled:opacity-40">
@@ -445,7 +532,7 @@
 
   <script>
     // =========================================================================
-    // 1. FIREBASE CONFIGURATION & CONSTANTS (ISOLATED PATH: ximePricingIntro)
+    // 1. FIREBASE CONFIG & CONSTANTS (ISOLATED PATH: ximePricingIntro)
     // =========================================================================
     const firebaseConfig = {
       databaseURL: "https://mpi-simulation---namkeen-default-rtdb.asia-southeast1.firebasedatabase.app/"
@@ -454,6 +541,10 @@
     const TOTAL_ROUNDS = 6;
     const MAX_TEASERS_PER_GAME = 2;
     const MAX_WTP_PER_GAME = 2;
+    const WTP_AP_COST = 40;
+
+    const CARD_AP = { standard: 0, charm: 10, value: 20, flash: 15 };
+    const TEASER_AP = { none: 0, combo: 20, premium: 30 };
 
     let db = null;
     let gameRef = null;
@@ -514,17 +605,17 @@
       {
         id: "TEAM10", pass: "t10", brand: "DesiCrunch", plc: "Introduction", share: 7.0,
         segment: "Urban Gen-Z / Health", fit: ["premium"],
-        intro: "D2C artisanal snack startup. Your shoppers expect premium ingredients and transparent pricing—Value Framing boosts your perceived worth."
+        intro: "D2C artisanal snack startup. Your shoppers expect premium ingredients and transparent pricing—Value Halo boosts your perceived worth."
       }
     ];
 
     const MACRO_EVENTS = {
-      1: { text: "Baseline market. Observe how Price, Trade Margin, and Pack Weight shape Unit Margin vs. Share.", cogsShock: 0 },
-      2: { text: "Price Sensitivity Test! Rivals are watching—notice how discounting steals volume but drains pocket margin.", cogsShock: 0 },
-      3: { text: "Commodity Inflation! Edible oil & gram flour spike Pack COGS by +₹1.40. Raise MRP, shrinkflate, or absorb?", cogsShock: 1.4 },
-      4: { text: "Festive Demand Peak! Willingness to Pay rises—brands with strong Fairness & Value Framing capture extra profit.", cogsShock: 0.6 },
-      5: { text: "Shrinkflation Backlash! Viral posts expose hidden grammage cuts—Perceived Fairness penalties double!", cogsShock: 0.5 },
-      6: { text: "Final Showdown! Balanced Pocket Profit, Market Share, and Brand Fairness decide the Pricing Lab winner.", cogsShock: 0 }
+      1: { text: "Baseline market! Feel the 100 AP trade-off between MRP, Trade Margin, Pack Weight, and Strategy Cards.", cogsShock: 0 },
+      2: { text: "VIRAL REEL: Gen-Z mocks 'half-empty packs'! Any brand over 6% shrinkflation takes an immediate trust hit.", cogsShock: 0 },
+      3: { text: "EDIBLE OIL SPIKE (+₹2.00 COGS)! Absorb it and bleed, hike MRP and lose Kiranas, or quietly cut weight?", cogsShock: 2.0 },
+      4: { text: "FESTIVE DEMAND PEAK! Shoppers trade up—brands with high Fairness & Value Halo capture massive profit!", cogsShock: 0.6 },
+      5: { text: "SECRET RETAILER AUDIT! The brand with the lowest Trade Margin gets bumped to the back shelf (-1.5% share hit).", cogsShock: 0.4 },
+      6: { text: "FINAL SHOWDOWN! Balanced Pocket Profit, Market Share, and Brand Fairness decide the Pricing Lab winner.", cogsShock: 0 }
     };
 
     // =========================================================================
@@ -565,10 +656,7 @@
 
     function playBreakingNewsSound() {
       if (!currentUser || currentUser.role !== "faculty") return;
-      try {
-        breakingNewsAudio.currentTime = 0;
-        breakingNewsAudio.play().catch(() => {});
-      } catch (e) {}
+      try { breakingNewsAudio.currentTime = 0; breakingNewsAudio.play().catch(() => {}); } catch (e) {}
     }
 
     function showBreakingNews(roundNum, force = false) {
@@ -619,23 +707,16 @@
       DEFAULT_TEAMS.forEach(t => {
         teams[t.id] = {
           id: t.id, brand: t.brand, plc: t.plc, segment: t.segment, fit: t.fit, intro: t.intro,
-          share: t.share, lastMargin: 5.0, index: 500, delta: 0,
-          teasersUsed: 0, wtpUsed: 0, pendingTeaser: null, consultantBrief: null,
+          share: t.share, lastMrp: 20, lastMargin: 5.0, index: 500, delta: 0,
+          teasersUsed: 0, wtpUsed: 0, pendingTeaser: null, flashHangover: false, consultantBrief: null,
           shareScore: 50, profitScore: 50, equityScore: 65,
           marketHint: "Round 1 baseline — set your first price decisions below.",
           submitted: false,
-          lastDecision: { mrp: 20, trade: 20, shrink: 0, framing: "standard", teaser: "none", requestWtp: false },
+          lastDecision: { mrp: 20, trade: 20, shrink: 0, framing: "standard", teaser: "none", requestWtp: false, apUsed: 10 },
           history: []
         };
       });
-      return {
-        round: 1,
-        status: "LIVE",
-        timerRunning: false,
-        timerSeconds: 360,
-        timerEnd: null,
-        teams
-      };
+      return { round: 1, status: "LIVE", timerRunning: false, timerSeconds: 360, timerEnd: null, teams };
     }
 
     function initBackend() {
@@ -643,15 +724,11 @@
       try {
         firebase.initializeApp(firebaseConfig);
         db = firebase.database();
-        // Isolated database path so 4P sim (ximeGame) is untouched
         gameRef = db.ref("ximePricingIntro");
 
         gameRef.on("value", snapshot => {
           const val = snapshot.val();
-          if (!val) {
-            gameRef.set(buildInitialState());
-            return;
-          }
+          if (!val) { gameRef.set(buildInitialState()); return; }
           gameState = val;
           badge.textContent = "Live Sync (ximePricingIntro)";
           badge.className = "ml-2 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] font-semibold";
@@ -734,8 +811,32 @@
     }
 
     // =========================================================================
-    // LIVE WATERFALL & STUDENT INPUTS
+    // AP COST, STRATEGY CARDS & LIVE WATERFALL
     // =========================================================================
+    function selectFramingCard(card) {
+      document.getElementById("inpFraming").value = card;
+      document.querySelectorAll(".strategy-card").forEach(el => {
+        el.classList.toggle("selected", el.getAttribute("data-card") === card);
+      });
+      updateLiveCalculations();
+    }
+
+    function calcPriceFrictionAp(dec) {
+      const mrpDiff = Math.abs(dec.mrp - 20);
+      const tradeDiff = Math.abs(dec.trade - 20);
+      let ap = 10;
+      if (mrpDiff >= 6 || dec.shrink >= 12 || tradeDiff >= 6) ap = 30;
+      else if (mrpDiff >= 3 || dec.shrink >= 6 || tradeDiff >= 3) ap = 20;
+      return ap;
+    }
+
+    function calcTotalAp(dec) {
+      return calcPriceFrictionAp(dec)
+        + (CARD_AP[dec.framing] || 0)
+        + (TEASER_AP[dec.teaser] || 0)
+        + (dec.requestWtp ? WTP_AP_COST : 0);
+    }
+
     function readStudentForm() {
       return {
         mrp: Number(document.getElementById("inpMrp").value),
@@ -753,7 +854,7 @@
       document.getElementById("inpMrp").value = d.mrp ?? 20;
       document.getElementById("inpTrade").value = d.trade ?? 20;
       document.getElementById("inpShrink").value = d.shrink ?? 0;
-      document.getElementById("inpFraming").value = d.framing ?? "standard";
+      selectFramingCard(d.framing ?? "standard");
       document.getElementById("inpTeaser").value = "none";
       document.getElementById("inpWtpResearch").checked = false;
       updateLiveCalculations();
@@ -775,30 +876,35 @@
         const wu = team.wtpUsed || 0;
         wtpInp.disabled = wu >= MAX_WTP_PER_GAME;
         if (wu >= MAX_WTP_PER_GAME) wtpInp.checked = false;
-        wtpStatus.textContent = `(${wu} / ${MAX_WTP_PER_GAME} used)`;
+        wtpStatus.textContent = `${wu} / ${MAX_WTP_PER_GAME} used • ${WTP_AP_COST} AP`;
       }
 
       const dec = readStudentForm();
-      const framingText = {
-        standard: "Round pricing is clean and transparent, with no psychological nudge.",
-        charm: "Charm Pricing (-₹1 perception) gives a gentle volume lift among price-sensitive shoppers.",
-        value: "Value Framing highlights product quality/protein, softening price sensitivity in Urban & Family segments."
-      };
-      document.getElementById("framingDescText").textContent = framingText[dec.framing] || "";
+      const priceAp = calcPriceFrictionAp(dec);
+      const totalAp = calcTotalAp(dec);
+      const apLeft = 100 - totalAp;
 
+      document.getElementById("lblPriceApCost").textContent = `${priceAp} AP (Menu & Trade Friction)`;
       document.getElementById("lblMrp").textContent = `₹${dec.mrp}`;
       document.getElementById("lblTrade").textContent = `${dec.trade}%`;
       document.getElementById("lblShrink").textContent = `${dec.shrink}% (${100 - dec.shrink}g)`;
+      document.getElementById("lblApUsed").textContent = totalAp;
+
+      const apLeftEl = document.getElementById("stApLeft");
+      apLeftEl.textContent = apLeft;
+      apLeftEl.className = apLeft < 0 ? "text-lg font-bold text-rose-400 num" : "text-lg font-bold text-amber-400 num";
 
       const macro = MACRO_EVENTS[gameState?.round || 1] || { cogsShock: 0 };
+      const flashCogs = dec.framing === "flash" ? 1.2 : 0;
       const cogsBase = 11.0 + macro.cogsShock;
-      const cogs = Math.max(5, cogsBase * (1 - dec.shrink * 0.007));
+      const cogs = Math.max(5, cogsBase * (1 - dec.shrink * 0.007)) + flashCogs;
       const tradeRs = dec.mrp * (dec.trade / 100);
       const pocketPrice = dec.mrp - tradeRs;
       const margin = pocketPrice - cogs;
       const marginPct = dec.mrp > 0 ? (margin / dec.mrp) * 100 : 0;
 
       document.getElementById("ueShockBadge").classList.toggle("hidden", macro.cogsShock <= 0);
+      document.getElementById("ueShockBadge").textContent = macro.cogsShock > 0 ? `Commodity Inflation Active (+₹${macro.cogsShock.toFixed(2)} COGS)` : "";
       document.getElementById("ueMrp").textContent = `₹${dec.mrp.toFixed(2)}`;
       document.getElementById("ueTrade").textContent = `-₹${tradeRs.toFixed(2)}`;
       document.getElementById("ueNet").textContent = `₹${pocketPrice.toFixed(2)}`;
@@ -808,26 +914,85 @@
         ? "text-lg font-bold text-emerald-400 num"
         : "text-lg font-bold text-rose-400 num";
 
+      renderStudentPriceLadder(dec.mrp);
+
       const submitBtn = document.getElementById("submitBtn");
-      submitBtn.disabled = gameState?.status !== "LIVE" || team?.submitted;
+      submitBtn.disabled = gameState?.status !== "LIVE" || team?.submitted || apLeft < 0;
     }
 
     function submitStudentDecision() {
       if (!currentUser || currentUser.role !== "student" || !gameState) return;
       const team = gameState.teams[currentUser.id];
       if (!team || gameState.status !== "LIVE" || team.submitted) return;
-
       const dec = readStudentForm();
+      const apUsed = calcTotalAp(dec);
+      if (apUsed > 100) {
+        alert("Over 100 AP budget! Remove a card, pack teaser, or WTP brief.");
+        return;
+      }
+      dec.apUsed = apUsed;
       if (gameRef) {
-        gameRef.child(`teams/${currentUser.id}`).update({
-          submitted: true,
-          lastDecision: dec
-        });
+        gameRef.child(`teams/${currentUser.id}`).update({ submitted: true, lastDecision: dec });
       }
     }
 
     // =========================================================================
-    // FACULTY ACTIONS & INTRO PRICING SCORING ENGINE
+    // PRICE LADDER VISUALS (STUDENT + FACULTY)
+    // =========================================================================
+    const BRAND_COLORS = {
+      TEAM1: "#10b981", TEAM2: "#f59e0b", TEAM3: "#3b82f6", TEAM4: "#a855f7", TEAM5: "#ec4899",
+      TEAM6: "#ef4444", TEAM7: "#14b8a6", TEAM8: "#eab308", TEAM9: "#6366f1", TEAM10: "#f97316"
+    };
+
+    function mrpToPct(mrp) {
+      return Math.max(2, Math.min(98, ((mrp - 10) / 20) * 100));
+    }
+
+    function renderFacultyPriceLadder(teams) {
+      const container = document.getElementById("facPriceLadder");
+      if (!container) return;
+      const avg = teams.reduce((s, t) => s + Number(t.lastMrp ?? 20), 0) / (teams.length || 1);
+      document.getElementById("facAvgMrp").textContent = `₹${avg.toFixed(2)}`;
+
+      const avgPct = mrpToPct(avg);
+      let html = `<div class="absolute top-0 bottom-0 w-0.5 bg-amber-400/80 z-10" style="left:${avgPct}%"></div>`;
+      teams.forEach((t, idx) => {
+        const mrp = Number(t.lastMrp ?? 20);
+        const pct = mrpToPct(mrp);
+        const topPx = (idx % 2 === 0) ? 10 : 32;
+        const color = BRAND_COLORS[t.id] || "#94a3b8";
+        html += `
+          <div title="${t.brand}: ₹${mrp}"
+               class="absolute -translate-x-1/2 px-1.5 py-0.5 rounded-full text-[9px] font-bold text-black shadow z-20 whitespace-nowrap"
+               style="left:${pct}%; top:${topPx}px; background:${color}">
+            ${t.id.replace("TEAM","T")} ₹${mrp}
+          </div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderStudentPriceLadder(draftMrp) {
+      const container = document.getElementById("stPriceLadder");
+      if (!container || !gameState) return;
+      const teams = Object.values(gameState.teams || {});
+      const avg = teams.reduce((s, t) => s + Number(t.lastMrp ?? 20), 0) / (teams.length || 1);
+      document.getElementById("stAvgMrp").textContent = `₹${avg.toFixed(2)}`;
+      document.getElementById("stDraftMrp").textContent = `₹${draftMrp}`;
+
+      const avgPct = mrpToPct(avg);
+      const myPct = mrpToPct(draftMrp);
+      container.innerHTML = `
+        <div class="absolute top-0 bottom-0 w-0.5 bg-amber-400/90" style="left:${avgPct}%">
+          <div class="absolute -top-0.5 left-1.5 text-[9px] text-amber-300 font-bold whitespace-nowrap">Avg ₹${avg.toFixed(1)}</div>
+        </div>
+        <div class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-emerald-500 text-black text-[10px] font-extrabold shadow z-10 whitespace-nowrap"
+             style="left:${myPct}%">
+          YOU ₹${draftMrp}
+        </div>`;
+    }
+
+    // =========================================================================
+    // FACULTY ACTIONS & SCORING ENGINE (ALL 5 UPGRADES)
     // =========================================================================
     function facultyAction(action) {
       if (!gameState || !gameRef) return;
@@ -855,11 +1020,8 @@
         if (gameState.round >= TOTAL_ROUNDS) return;
         const nextR = gameState.round + 1;
         const updates = {
-          round: nextR,
-          status: "LIVE",
-          timerRunning: true,
-          timerSeconds: 360,
-          timerEnd: Date.now() + 360 * 1000
+          round: nextR, status: "LIVE",
+          timerRunning: true, timerSeconds: 360, timerEnd: Date.now() + 360 * 1000
         };
         Object.keys(gameState.teams).forEach(tid => {
           updates[`teams/${tid}/submitted`] = false;
@@ -869,8 +1031,7 @@
         gameRef.update(updates);
       } else if (action === "resetGame") {
         if (confirm("Reset the entire Pricing Lab back to Round 1?")) {
-          lastAnnouncedRound = 0;
-          lastStudentRound = 0;
+          lastAnnouncedRound = 0; lastStudentRound = 0;
           dismissBreakingNews();
           gameRef.set(buildInitialState());
         }
@@ -884,51 +1045,58 @@
       let totalDemandScore = 0;
       const calc = {};
 
+      // Find lowest trade margin for Round 5 Secret Retailer Audit
+      let minTrade = 100;
+      teamIds.forEach(tid => {
+        const tm = next.teams[tid].lastDecision?.trade ?? 20;
+        if (tm < minTrade) minTrade = tm;
+      });
+
       teamIds.forEach(tid => {
         const t = next.teams[tid];
         const defTeam = DEFAULT_TEAMS.find(x => x.id === tid) || { fit: ["combo"] };
         const fitList = Array.isArray(t.fit) ? t.fit : defTeam.fit;
-        const d = t.lastDecision || { mrp: 20, trade: 20, shrink: 0, framing: "standard", teaser: "none", requestWtp: false };
+        const d = t.lastDecision || { mrp: 20, trade: 20, shrink: 0, framing: "standard", teaser: "none", requestWtp: false, apUsed: 10 };
 
-        // Unit Economics / Price Waterfall
-        const cogs = Math.max(5, (11.0 + macro.cogsShock) * (1 - d.shrink * 0.007));
+        const flashCogs = d.framing === "flash" ? 1.2 : 0;
+        const cogs = Math.max(5, (11.0 + macro.cogsShock) * (1 - d.shrink * 0.007)) + flashCogs;
         const pocketPrice = d.mrp * (1 - d.trade / 100);
         const unitMargin = pocketPrice - cogs;
 
-        // Perceived Fairness & Brand Trust (Shrinkflation hurts sharply in Round 5)
-        const shrinkPenalty = d.shrink * (next.round === 5 ? 2.4 : 1.1);
-        const fairPriceBonus = d.mrp <= 21 ? 4 : d.mrp >= 26 ? -4 : 0;
-        const valueFrameBonus = d.framing === "value" ? 4 : 0;
+        // Round 2 Viral Reel penalizes >6% shrinkflation sharply
+        const viralHit = (next.round === 2 && d.shrink > 6) ? (d.shrink - 6) * 2.0 : 0;
+        const shrinkPenalty = d.shrink * 1.1 + viralHit;
+        const fairPriceBonus = d.mrp <= 21 ? 3 : d.mrp >= 26 ? -4 : 0;
+        const valueFrameBonus = d.framing === "value" ? 6 : 0;
+        const flashTrustHit = d.framing === "flash" ? -3 : 0;
 
-        // 1-round lag teaser pack
         const activeTeaser = t.pendingTeaser && t.pendingTeaser !== "none" ? t.pendingTeaser : null;
         const teaserInSync = activeTeaser ? fitList.includes(activeTeaser) : true;
         const teaserEq = activeTeaser ? (teaserInSync ? 6 : -5) : 0;
 
         const equityScore = Math.max(10, Math.min(100,
-          (t.equityScore || 65) * 0.65 + 22 + fairPriceBonus + valueFrameBonus + teaserEq - shrinkPenalty
+          (t.equityScore || 65) * 0.65 + 22 + fairPriceBonus + valueFrameBonus + flashTrustHit + teaserEq - shrinkPenalty
         ));
 
-        // Segment-specific elasticity sensitivity
         const isUrban = (t.segment || "").includes("Urban");
         const isMass = (t.segment || "").includes("Mass");
         const elasticity = isUrban ? 0.85 : isMass ? 1.35 : 1.05;
 
-        // Behavioral flavor boosts
-        const charmBoost = d.framing === "charm" ? 0.45 : 0;
-        const valueBoost = d.framing === "value" ? (isUrban ? 0.9 : 0.45) : 0;
-        const teaserLift = (activeTeaser && teaserInSync) ? (activeTeaser === "combo" && isMass ? 1.1 : 0.8) : 0;
+        const charmBoost = d.framing === "charm" ? 0.6 : 0;
+        const valueBoost = d.framing === "value" ? (isUrban ? 1.0 : 0.55) : 0;
+        const flashBoost = d.framing === "flash" ? 1.4 : 0;
+        const hangoverPenalty = t.flashHangover ? -0.9 : 0;
+        const auditPenalty = (next.round === 5 && d.trade === minTrade) ? -1.5 : 0;
+        const teaserLift = (activeTeaser && teaserInSync) ? (activeTeaser === "combo" && isMass ? 1.2 : 0.85) : 0;
         const tradePush = (d.trade - 18) * (isMass ? 0.14 : 0.08);
-        const festiveLift = next.round === 4 ? (equityScore * 0.015) : 0;
+        const festiveLift = next.round === 4 ? (equityScore * 0.02) : 0;
 
-        // Demand attractiveness score
-        const priceAttract = Math.max(0.4, (32 - d.mrp * (d.framing === "value" ? 0.94 : 1.0)) / 12) * elasticity;
-        const demandScore = priceAttract * 3.5 + tradePush + charmBoost + valueBoost + teaserLift + festiveLift + (equityScore * 0.04);
+        const priceAttract = Math.max(0.4, (32 - d.mrp * (d.framing === "value" ? 0.93 : 1.0)) / 12) * elasticity;
+        const demandScore = priceAttract * 3.5 + tradePush + charmBoost + valueBoost + flashBoost + hangoverPenalty + auditPenalty + teaserLift + festiveLift + (equityScore * 0.04);
         totalDemandScore += demandScore;
 
         calc[tid] = {
-          d, unitMargin, equityScore, demandScore,
-          activeTeaser, teaserInSync,
+          d, unitMargin, equityScore, demandScore, viralHit, auditHit: (next.round === 5 && d.trade === minTrade),
           launchedTeaser: d.teaser && d.teaser !== "none" && (t.teasersUsed || 0) < MAX_TEASERS_PER_GAME
         };
       });
@@ -951,13 +1119,13 @@
         const c = calc[tid];
         const newShare = sumRaw > 0 ? (rawShares[tid] / sumRaw) * 100 : t.share;
         const shareScore = Math.max(10, Math.min(100, newShare * 5.2));
-        // Profit Leverage focus: Pocket Profit = Volume Share * Unit Margin
         const pocketProfitProxy = newShare * c.unitMargin;
         const profitScore = Math.max(5, Math.min(100, 30 + pocketProfitProxy * 0.95));
 
         const newIndex = Math.round(t.index * 0.50 + (profitScore * 4.5 + shareScore * 3.0 + c.equityScore * 2.5) * 0.50);
         const delta = newIndex - t.index;
 
+        t.flashHangover = (c.d.framing === "flash");
         if (c.launchedTeaser) {
           t.teasersUsed = (t.teasersUsed || 0) + 1;
           t.pendingTeaser = c.d.teaser;
@@ -969,14 +1137,16 @@
           t.wtpUsed = (t.wtpUsed || 0) + 1;
           const isUrban = (t.segment || "").includes("Urban");
           const isMass = (t.segment || "").includes("Mass");
+          const nextMacro = MACRO_EVENTS[next.round + 1];
           const hintSeg = isUrban
-            ? "Urban Gen-Z shows LOW price sensitivity (higher WTP)—Value Framing & Premium Packs defend margins better than cutting MRP."
+            ? "Urban Gen-Z has LOW price sensitivity (high WTP)—use Value Halo & Premium Packs to defend margins."
             : isMass
-              ? "Mass Value shoppers show HIGH price sensitivity—every ₹1 hike cuts volume fast, while Charm Pricing (-₹1) and Value Combos help."
-              : "Mainstream Family buyers look for fair value—moderate MRP with clean packaging protects both Share and Margin.";
-          t.consultantBrief = `Round ${next.round} WTP Signal: ${hintSeg} Your last unit margin was ₹${c.unitMargin.toFixed(2)}/pack.`;
+              ? "Mass Value shoppers are VERY price-sensitive—Charm Pricing (₹19) and Value Combos outperform hikes."
+              : "Mainstream Family buyers value fairness—moderate MRP with clean packaging protects both Share & Margin.";
+          t.consultantBrief = `Round ${next.round} WTP Brief: ${hintSeg} Last margin: ₹${c.unitMargin.toFixed(2)}/pack.${nextMacro ? ` Heads-up R${next.round + 1}: "${nextMacro.text}"` : ""}`;
         }
 
+        t.lastMrp = c.d.mrp;
         t.share = Number(newShare.toFixed(1));
         t.lastMargin = Number(c.unitMargin.toFixed(2));
         t.shareScore = Number(shareScore.toFixed(1));
@@ -985,22 +1155,25 @@
         t.delta = delta;
         t.index = newIndex;
 
-        if (c.unitMargin < 0) {
-          t.marketHint = `Warning! Negative unit margin (-₹${Math.abs(c.unitMargin).toFixed(2)}/pack)—you are losing money on every pack sold.`;
-        } else if (c.d.shrink >= 10 && next.round === 5) {
-          t.marketHint = `Shrinkflation backlash! Shoppers punished your ${c.d.shrink}% weight cut on social media.`;
-        } else if (c.launchedTeaser) {
-          t.marketHint = `Pack teaser launched! It hits shelves in Round ${next.round + 1}.`;
+        if (c.auditHit) {
+          t.marketHint = `Retailer Audit hit! Lowest Trade Margin (${c.d.trade}%) pushed your pack to the back shelf.`;
+        } else if (c.viralHit > 0) {
+          t.marketHint = `Viral Reel backlash! ${c.d.shrink}% shrinkflation tanked your Fairness score.`;
+        } else if (c.unitMargin < 0) {
+          t.marketHint = `Warning! Negative unit margin (-₹${Math.abs(c.unitMargin).toFixed(2)}/pack)—bleeding profit on every sale!`;
+        } else if (c.d.framing === "flash") {
+          t.marketHint = `Flash Promo spiked volume, but expect a buyer hangover next round!`;
         } else {
           t.marketHint = delta >= 0
-            ? `Solid pricing balance! +${delta} Index points (₹${c.unitMargin.toFixed(2)}/pack margin).`
-            : `Competition squeezed you (${delta} Index). Check your Price Waterfall & Fairness score.`;
+            ? `Strong pricing move! +${delta} Index points (₹${c.unitMargin.toFixed(2)}/pack margin).`
+            : `Competition squeezed you (${delta} Index). Check the Price Ladder & Margin.`;
         }
 
         if (!Array.isArray(t.history)) t.history = [];
         t.history.push({
           round: next.round,
           mrp: c.d.mrp, trade: c.d.trade, shrink: c.d.shrink, framing: c.d.framing,
+          apUsed: c.d.apUsed ?? calcTotalAp(c.d),
           margin: t.lastMargin, share: t.share, index: t.index, delta: t.delta
         });
       });
@@ -1012,7 +1185,7 @@
     }
 
     // =========================================================================
-    // RENDER UI
+    // RENDER UI & QUADRANT / TREND CHARTS
     // =========================================================================
     function renderAll() {
       if (!gameState) return;
@@ -1041,6 +1214,8 @@
       document.getElementById("facRoundStatus").textContent = isScored ? "SCORED — Ready for Next Round" : "LIVE — Accepting Inputs";
 
       const teams = Object.values(gameState.teams || {});
+      renderFacultyPriceLadder(teams);
+
       const lockedCount = teams.filter(t => t.submitted).length;
       document.getElementById("subCount").textContent = `${lockedCount} / ${teams.length} Locked`;
 
@@ -1056,6 +1231,7 @@
         <tr class="hover:bg-zinc-900/50">
           <td class="py-3 px-4 font-bold text-zinc-400 num">#${i + 1}</td>
           <td class="py-3 px-4"><div class="font-semibold text-white">${t.brand}</div><div class="text-[11px] text-zinc-500">${t.id} • ${t.segment}</div></td>
+          <td class="py-3 px-4 text-right font-semibold text-zinc-200 num">₹${Number(t.lastMrp ?? 20)}</td>
           <td class="py-3 px-4 text-right font-semibold text-emerald-400 num">${Number(t.share).toFixed(1)}%</td>
           <td class="py-3 px-4 text-right font-semibold num ${t.lastMargin >= 0 ? 'text-amber-300' : 'text-rose-400'}">₹${Number(t.lastMargin).toFixed(2)}</td>
           <td class="py-3 px-4 text-right text-zinc-300 num">${Number(t.equityScore).toFixed(0)} / 100</td>
@@ -1064,31 +1240,74 @@
         </tr>
       `).join("");
 
-      renderFacultyTrendChart(teams);
+      renderFacultyChart(teams);
     }
 
-    let facultyTrendChartInstance = null;
-    let activeFacultyTrendTab = "share";
-    const BRAND_COLORS = {
-      TEAM1: "#10b981", TEAM2: "#f59e0b", TEAM3: "#3b82f6", TEAM4: "#a855f7", TEAM5: "#ec4899",
-      TEAM6: "#ef4444", TEAM7: "#14b8a6", TEAM8: "#eab308", TEAM9: "#6366f1", TEAM10: "#f97316"
-    };
+    let facultyChartInstance = null;
+    let activeFacultyTab = "quadrant";
 
     function switchFacultyTrendTab(tab) {
-      activeFacultyTrendTab = tab;
-      ["share", "margin", "index"].forEach(k => {
-        const el = document.getElementById(k === "share" ? "tabShareTrend" : k === "margin" ? "tabMarginTrend" : "tabIndexTrend");
+      activeFacultyTab = tab;
+      const map = { quadrant: "tabQuadrant", share: "tabShareTrend", margin: "tabMarginTrend", index: "tabIndexTrend" };
+      Object.keys(map).forEach(k => {
+        const el = document.getElementById(map[k]);
         if (!el) return;
+        const activeColor = k === "quadrant" ? "bg-amber-600" : "bg-emerald-600";
         el.className = k === tab
-          ? "px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 text-white transition"
+          ? `px-3 py-1.5 rounded-md text-xs font-semibold ${activeColor} text-white transition`
           : "px-3 py-1.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white transition";
       });
-      if (gameState) renderFacultyTrendChart(Object.values(gameState.teams || {}));
+      document.getElementById("quadrantLegend").classList.toggle("hidden", tab !== "quadrant");
+      if (gameState) renderFacultyChart(Object.values(gameState.teams || {}));
     }
 
-    function renderFacultyTrendChart(teams) {
+    function renderFacultyChart(teams) {
       const canvas = document.getElementById("facultyTrendChart");
       if (!canvas || typeof Chart === "undefined") return;
+
+      if (facultyChartInstance) {
+        facultyChartInstance.destroy();
+        facultyChartInstance = null;
+      }
+
+      if (activeFacultyTab === "quadrant") {
+        const datasets = teams.map(t => ({
+          label: t.brand,
+          data: [{ x: Number(t.share), y: Number(t.lastMargin), r: Math.max(8, Math.min(20, Number(t.index) / 38)) }],
+          backgroundColor: (BRAND_COLORS[t.id] || "#94a3b8") + "cc",
+          borderColor: BRAND_COLORS[t.id] || "#94a3b8",
+          borderWidth: 2
+        }));
+        facultyChartInstance = new Chart(canvas, {
+          type: "bubble",
+          data: { datasets },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: {
+              legend: { position: "bottom", labels: { color: "#d4d4d8", font: { size: 11 }, boxWidth: 10, padding: 10 } },
+              tooltip: {
+                backgroundColor: "#0d0f14", titleColor: "#fff", bodyColor: "#e4e4e7", borderColor: "#262c3b", borderWidth: 1,
+                callbacks: {
+                  label: ctx => `${ctx.dataset.label}: Share ${ctx.raw.x.toFixed(1)}% | Margin ₹${ctx.raw.y.toFixed(2)}/pack`
+                }
+              }
+            },
+            scales: {
+              x: {
+                title: { display: true, text: "Market Share (%)", color: "#a1a1aa", font: { size: 11 } },
+                ticks: { color: "#a1a1aa", callback: v => `${v}%` },
+                grid: { color: "rgba(39,39,42,0.5)" }
+              },
+              y: {
+                title: { display: true, text: "Avg. Margin / Pack (₹)", color: "#a1a1aa", font: { size: 11 } },
+                ticks: { color: "#a1a1aa", callback: v => `₹${v}` },
+                grid: { color: "rgba(39,39,42,0.5)" }
+              }
+            }
+          }
+        });
+        return;
+      }
 
       const maxCompleted = teams.reduce((m, t) => Math.max(m, Array.isArray(t.history) ? t.history.length : 0), 0);
       const labels = ["Start"];
@@ -1098,38 +1317,26 @@
         const defTeam = DEFAULT_TEAMS.find(x => x.id === t.id) || { share: t.share };
         const hist = Array.isArray(t.history) ? t.history : [];
         let data;
-        if (activeFacultyTrendTab === "share") data = [defTeam.share, ...hist.map(h => Number(h.share))];
-        else if (activeFacultyTrendTab === "margin") data = [5.0, ...hist.map(h => Number(h.margin))];
+        if (activeFacultyTab === "share") data = [defTeam.share, ...hist.map(h => Number(h.share))];
+        else if (activeFacultyTab === "margin") data = [5.0, ...hist.map(h => Number(h.margin))];
         else data = [500, ...hist.map(h => Number(h.index))];
 
         const color = BRAND_COLORS[t.id] || "#94a3b8";
-        return {
-          label: t.brand, data, borderColor: color, backgroundColor: color,
-          borderWidth: 2, pointRadius: 3, pointHoverRadius: 6, tension: 0.25, fill: false
-        };
+        return { label: t.brand, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 3, tension: 0.25, fill: false };
       });
 
-      const yLabel = activeFacultyTrendTab === "share" ? "Market Share (%)"
-        : activeFacultyTrendTab === "margin" ? "Unit Margin (₹/pack)" : "Combined Index";
-      const fmt = v => activeFacultyTrendTab === "share" ? `${v}%` : activeFacultyTrendTab === "margin" ? `₹${v}` : v;
+      const yLabel = activeFacultyTab === "share" ? "Market Share (%)"
+        : activeFacultyTab === "margin" ? "Unit Margin (₹/pack)" : "Combined Index";
+      const fmt = v => activeFacultyTab === "share" ? `${v}%` : activeFacultyTab === "margin" ? `₹${v}` : v;
 
-      if (facultyTrendChartInstance) {
-        facultyTrendChartInstance.data.labels = labels;
-        facultyTrendChartInstance.data.datasets = datasets;
-        facultyTrendChartInstance.options.scales.y.title.text = yLabel;
-        facultyTrendChartInstance.options.scales.y.ticks.callback = fmt;
-        facultyTrendChartInstance.update();
-        return;
-      }
-
-      facultyTrendChartInstance = new Chart(canvas, {
+      facultyChartInstance = new Chart(canvas, {
         type: "line",
         data: { labels, datasets },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: "index", intersect: false },
           plugins: {
-            legend: { position: "bottom", labels: { color: "#d4d4d8", font: { size: 11 }, boxWidth: 12, padding: 12 } },
+            legend: { position: "bottom", labels: { color: "#d4d4d8", font: { size: 11 }, boxWidth: 12, padding: 10 } },
             tooltip: { backgroundColor: "#0d0f14", titleColor: "#fff", bodyColor: "#e4e4e7", borderColor: "#262c3b", borderWidth: 1 }
           },
           scales: {
@@ -1192,12 +1399,13 @@
       const hist = t.history || [];
       const body = document.getElementById("studentHistoryBody");
       if (!hist.length) {
-        body.innerHTML = `<tr><td colspan="5" class="py-4 px-4 text-center text-zinc-500">No completed rounds yet. Lock &amp; submit Round 1 to begin.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="6" class="py-4 px-4 text-center text-zinc-500">No completed rounds yet. Lock &amp; submit Round 1 to begin.</td></tr>`;
       } else {
         body.innerHTML = hist.map(h => `
           <tr class="hover:bg-zinc-900/50">
             <td class="py-2.5 px-4 font-bold text-white num">R${h.round}</td>
             <td class="py-2.5 px-4 text-zinc-300 num">₹${h.mrp} • ${h.trade}% trade • ${h.shrink}% shrink • ${h.framing}</td>
+            <td class="py-2.5 px-4 text-right text-amber-400 num">${h.apUsed ?? 0} / 100</td>
             <td class="py-2.5 px-4 text-right font-semibold num ${h.margin >= 0 ? 'text-amber-300' : 'text-rose-400'}">₹${Number(h.margin).toFixed(2)}</td>
             <td class="py-2.5 px-4 text-right font-semibold text-emerald-400 num">${Number(h.share).toFixed(1)}%</td>
             <td class="py-2.5 px-4 text-right font-bold text-white num">${h.index} <span class="${h.delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}">(${h.delta >= 0 ? '+' : ''}${h.delta})</span></td>
