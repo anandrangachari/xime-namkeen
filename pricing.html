@@ -481,7 +481,7 @@
                 <span class="text-xs font-bold text-white">Round &amp; Honest</span>
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">0 AP</span>
               </div>
-              <p class="text-[10px] text-zinc-400 leading-snug">Clean baseline (₹20/₹25). Zero margin hit, builds quiet long-term trust.</p>
+              <p class="text-[10px] text-zinc-400 leading-snug">Clean baseline (₹20/₹25). Zero margin hit, +3 Fairness/Trust bonus each round.</p>
             </div>
 
             <div class="strategy-card p-3" data-card="trade" onclick="selectFramingCard('trade')">
@@ -1123,6 +1123,7 @@
         const viralHit = (next.round === 2 && d.shrink > 6) ? (d.shrink - 6) * 2.0 : 0;
         const shrinkPenalty = d.shrink * 1.1 + viralHit;
         const fairPriceBonus = d.mrp <= 21 ? 3 : d.mrp >= 26 ? -4 : 0;
+        const standardBonus = d.framing === "standard" ? 3 : 0;
         const valueFrameBonus = d.framing === "value" ? 6 : 0;
         const flashTrustHit = d.framing === "flash" ? -3 : 0;
 
@@ -1131,7 +1132,7 @@
         const teaserEq = activeTeaser ? (teaserInSync ? 6 : -5) : 0;
 
         const equityScore = Math.max(10, Math.min(100,
-          (t.equityScore || 65) * 0.65 + 22 + fairPriceBonus + valueFrameBonus + flashTrustHit + teaserEq - shrinkPenalty
+          (t.equityScore || 65) * 0.65 + 22 + fairPriceBonus + standardBonus + valueFrameBonus + flashTrustHit + teaserEq - shrinkPenalty
         ));
 
         const isUrban = (t.segment || "").includes("Urban");
