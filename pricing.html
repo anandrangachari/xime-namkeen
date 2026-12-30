@@ -278,6 +278,10 @@
               class="px-3 py-1.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white transition">
               Combined Index
             </button>
+            <button id="tabShareTable" onclick="switchFacultyTrendTab('table')"
+              class="px-3 py-1.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white transition">
+              Data Table
+            </button>
           </div>
         </div>
         <div id="quadrantLegend" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
@@ -286,8 +290,14 @@
           <div class="px-3 py-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-semibold">↖ Niche Premium (Low Share, High Margin)</div>
           <div class="px-3 py-1.5 rounded-lg bg-zinc-800/70 border border-zinc-700 text-zinc-300 font-semibold">↙ Squeezed (Low Share, Low Margin)</div>
         </div>
-        <div class="relative w-full h-80 md:h-96">
+        <div id="facultyChartWrapper" class="relative w-full h-80 md:h-96">
           <canvas id="facultyTrendChart"></canvas>
+        </div>
+        <div id="facultyShareTableWrapper" class="hidden overflow-x-auto rounded-lg border border-zinc-800 bg-[#07080c]">
+          <table class="w-full text-left text-xs">
+            <thead id="facShareTableHead" class="bg-[#090b0f] text-[10px] uppercase tracking-wider text-zinc-400 border-b border-zinc-800"></thead>
+            <tbody id="facShareTableBody" class="divide-y divide-zinc-800/70"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -1295,20 +1305,64 @@
 
     function switchFacultyTrendTab(tab) {
       activeFacultyTab = tab;
-      const map = { quadrant: "tabQuadrant", share: "tabShareTrend", margin: "tabMarginTrend", index: "tabIndexTrend" };
+      const map = { quadrant: "tabQuadrant", share: "tabShareTrend", margin: "tabMarginTrend", index: "tabIndexTrend", table: "tabShareTable" };
       Object.keys(map).forEach(k => {
         const el = document.getElementById(map[k]);
         if (!el) return;
-        const activeColor = k === "quadrant" ? "bg-amber-600" : "bg-emerald-600";
+        const activeColor = k === "quadrant" ? "bg-amber-600" : k === "table" ? "bg-indigo-600" : "bg-emerald-600";
         el.className = k === tab
           ? `px-3 py-1.5 rounded-md text-xs font-semibold ${activeColor} text-white transition`
           : "px-3 py-1.5 rounded-md text-xs font-semibold text-zinc-400 hover:text-white transition";
       });
       document.getElementById("quadrantLegend").classList.toggle("hidden", tab !== "quadrant");
+      document.getElementById("facultyChartWrapper").classList.toggle("hidden", tab === "table");
+      document.getElementById("facultyShareTableWrapper").classList.toggle("hidden", tab !== "table");
       if (gameState) renderFacultyChart(Object.values(gameState.teams || {}));
     }
 
+    function renderFacultyShareTable(teams) {
+      const thead = document.getElementById("facShareTableHead");
+      const tbody = document.getElementById("facShareTableBody");
+      if (!thead || !tbody) return;
+
+      const maxCompleted = teams.reduce((m, t) => Math.max(m, Array.isArray(t.history) ? t.history.length : 0), 0);
+      let headHtml = `<tr>
+        <th class="py-2.5 px-3">Team &amp; Brand</th>
+        <th class="py-2.5 px-3 text-right">Start</th>`;
+      for (let r = 1; r <= maxCompleted; r++) {
+        headHtml += `<th class="py-2.5 px-3 text-right">R${r}</th>`;
+      }
+      headHtml += `<th class="py-2.5 px-3 text-right">Total Δ</th></tr>`;
+      thead.innerHTML = headHtml;
+
+      const sorted = [...teams].sort((a, b) => Number(b.share) - Number(a.share));
+      tbody.innerHTML = sorted.map(t => {
+        const defTeam = DEFAULT_TEAMS.find(x => x.id === t.id) || { share: t.share };
+        const startShare = Number(defTeam.share);
+        const hist = Array.isArray(t.history) ? t.history : [];
+        let rowHtml = `<tr class="hover:bg-zinc-900/60">
+          <td class="py-2.5 px-3 whitespace-nowrap"><span class="inline-block h-2 w-2 rounded-full mr-2" style="background:${BRAND_COLORS[t.id] || '#94a3b8'}"></span><span class="font-semibold text-white">${t.brand}</span> <span class="text-[10px] text-zinc-500">(${t.id})</span></td>
+          <td class="py-2.5 px-3 text-right text-zinc-400 num">${startShare.toFixed(1)}%</td>`;
+
+        for (let r = 1; r <= maxCompleted; r++) {
+          const entry = hist.find(h => Number(h.round) === r) || hist[r - 1];
+          rowHtml += entry
+            ? `<td class="py-2.5 px-3 text-right text-zinc-200 num font-medium">${Number(entry.share).toFixed(1)}%</td>`
+            : `<td class="py-2.5 px-3 text-right text-zinc-600 num">—</td>`;
+        }
+
+        const totalDelta = Number(t.share) - startShare;
+        const deltaClass = totalDelta > 0 ? "text-emerald-400" : totalDelta < 0 ? "text-rose-400" : "text-zinc-500";
+        rowHtml += `<td class="py-2.5 px-3 text-right font-bold num ${deltaClass}">${totalDelta > 0 ? "+" : ""}${totalDelta.toFixed(1)}%</td></tr>`;
+        return rowHtml;
+      }).join("");
+    }
+
     function renderFacultyChart(teams) {
+      if (activeFacultyTab === "table") {
+        renderFacultyShareTable(teams);
+        return;
+      }
       const canvas = document.getElementById("facultyTrendChart");
       if (!canvas || typeof Chart === "undefined") return;
 
