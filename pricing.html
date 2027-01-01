@@ -682,26 +682,42 @@
     let isTestAudioPlaying = false;
     let testAudioTimeout = null;
 
+    // Log load errors (e.g., 404 missing file or wrong filename)
+    breakingNewsAudio.addEventListener("error", () => {
+      console.error("Audio file failed to load. Make sure 'breaking-news.mp3' is in the same folder as Pricing_8.html.");
+    });
+
     function toggleTestAudio() {
-      if (isTestAudioPlaying) { stopTestAudio(); return; }
-      try {
-        breakingNewsAudio.currentTime = 0;
-        const p = breakingNewsAudio.play();
-        isTestAudioPlaying = true;
-        const btn = document.getElementById("btnTestAudio");
-        if (btn) {
-          btn.textContent = "⏹ Stop Audio";
-          btn.className = "px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold";
-        }
-        if (testAudioTimeout) clearTimeout(testAudioTimeout);
-        testAudioTimeout = setTimeout(stopTestAudio, 5000);
-        if (p && typeof p.catch === "function") p.catch(() => stopTestAudio());
-      } catch (e) { stopTestAudio(); }
+      if (isTestAudioPlaying) {
+        stopTestAudio();
+        return;
+      }
+      breakingNewsAudio.currentTime = 0;
+      const playPromise = breakingNewsAudio.play();
+      if (playPromise !== undefined) {
+        playPromise.then(() => {
+          isTestAudioPlaying = true;
+          const btn = document.getElementById("btnTestAudio");
+          if (btn) {
+            btn.textContent = "⏹ Stop Audio";
+            btn.className = "px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold";
+          }
+          if (testAudioTimeout) clearTimeout(testAudioTimeout);
+          testAudioTimeout = setTimeout(stopTestAudio, 5000);
+        }).catch(err => {
+          console.error("Test audio playback failed:", err);
+          alert("Audio could not play: " + err.message + "\n\nCheck that 'breaking-news.mp3' is in the same folder as this HTML file.");
+          stopTestAudio();
+        });
+      }
     }
 
     function stopTestAudio() {
       if (testAudioTimeout) clearTimeout(testAudioTimeout);
-      try { breakingNewsAudio.pause(); breakingNewsAudio.currentTime = 0; } catch (e) {}
+      try {
+        breakingNewsAudio.pause();
+        breakingNewsAudio.currentTime = 0;
+      } catch (e) {}
       isTestAudioPlaying = false;
       const btn = document.getElementById("btnTestAudio");
       if (btn) {
@@ -712,7 +728,13 @@
 
     function playBreakingNewsSound() {
       if (!currentUser || currentUser.role !== "faculty") return;
-      try { breakingNewsAudio.currentTime = 0; breakingNewsAudio.play().catch(() => {}); } catch (e) {}
+      breakingNewsAudio.currentTime = 0;
+      const playPromise = breakingNewsAudio.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(err => {
+          console.error("Breaking news audio blocked or failed:", err);
+        });
+      }
     }
 
     function showBreakingNews(roundNum, force = false) {
